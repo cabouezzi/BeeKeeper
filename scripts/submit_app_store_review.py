@@ -81,7 +81,7 @@ class API:
                 codes = ", ".join(str(e.get("code", "UNKNOWN")) for e in errors)
             except (ValueError, TypeError):
                 codes = "UNKNOWN"
-            raise RuntimeError(f"App Store Connect returned HTTP {exc.code} ({codes}). Resolve the issue in App Store Connect and retry.") from None
+            raise RuntimeError(f"App Store Connect returned HTTP {exc.code} during {method} ({codes}). Resolve the issue in App Store Connect and retry.") from None
         except urllib.error.URLError:
             raise RuntimeError("Could not reach App Store Connect.") from None
 
@@ -155,10 +155,13 @@ def main():
         api.request(f"/v1/appStoreVersions/{version_id}/relationships/build", "PATCH", ref("builds", build["id"]))
         print("Selected the existing build.")
     if not submission:
+        print("Creating a review submission.", flush=True)
         submission = api.request("/v1/reviewSubmissions", "POST", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"}, "relationships": {"app": ref("apps", app_id)}}})["data"]
     submission_id = submission["id"]
     if not items:
+        print("Adding the app version to review.", flush=True)
         api.request("/v1/reviewSubmissionItems", "POST", {"data": {"type": "reviewSubmissionItems", "relationships": {"reviewSubmission": ref("reviewSubmissions", submission_id), "appStoreVersion": ref("appStoreVersions", version_id)}}})
+    print("Submitting for review.", flush=True)
     api.request(f"/v1/reviewSubmissions/{submission_id}", "PATCH", {"data": {"type": "reviewSubmissions", "id": submission_id, "attributes": {"submitted": True}}})
     print(f"Submitted version {VERSION} build {BUILD} for App Review.")
 
