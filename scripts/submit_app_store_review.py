@@ -24,7 +24,7 @@ def b64(data):
 def jwt():
     names = ("APP_STORE_CONNECT_PRIVATE_KEY", "APP_STORE_CONNECT_KEY_ID", "APP_STORE_CONNECT_ISSUER_ID")
     if any(not os.environ.get(name) for name in names):
-        raise RuntimeError("Missing App Store Connect credentials in the app-store environment.")
+        raise RuntimeError("Missing App Store Connect credentials in the App Store Connect environment.")
     header = {"alg": "ES256", "kid": os.environ[names[1]], "typ": "JWT"}
     claims = {"iss": os.environ[names[2]], "iat": int(time.time()), "exp": int(time.time()) + 1200, "aud": "appstoreconnect-v1"}
     payload = ".".join(b64(json.dumps(part, separators=(",", ":")).encode()) for part in (header, claims))
@@ -112,12 +112,19 @@ def main():
     api = API()
     app = one(api.collection("/v1/apps", {"filter[bundleId]": BUNDLE}), "matching app")
     app_id = app["id"]
-    version = one(api.collection(f"/v1/apps/{app_id}/appStoreVersions", {"filter[platform]": "IOS", "filter[versionString]": VERSION}), "iOS version 1.0.1")
-    version_id = version["id"]
-    state = version.get("attributes", {}).get("appVersionState")
+    versions = api.collection(f"/v1/apps/{app_id}/appStoreVersions", {"filter[platform]": "IOS", "filter[versionString]": VERSION})
+    if len(versions) > 1:
+        raise RuntimeError("Multiple matching iOS versions require attention in App Store Connect.")
     build = one(api.collection("/v1/builds", {"filter[app]": app_id, "filter[version]": BUILD, "filter[preReleaseVersion.version]": VERSION, "filter[preReleaseVersion.platform]": "IOS"}), "iOS build 1.0.1 (2)")
     if build.get("attributes", {}).get("processingState") != "VALID" or build.get("attributes", {}).get("expired") is not False:
         raise RuntimeError("The target build is not valid and unexpired.")
+    if versions:
+        version = versions[0]
+    else:
+        version = api.request("/v1/appStoreVersions", "POST", {"data": {"type": "appStoreVersions", "attributes": {"platform": "IOS", "versionString": VERSION, "releaseType": "AFTER_APPROVAL"}, "relationships": {"app": ref("apps", app_id)}}})["data"]
+        print(f"Created iOS version {VERSION} for release after approval.")
+    version_id = version["id"]
+    state = version.get("attributes", {}).get("appVersionState")
     linked = api.request(f"/v1/appStoreVersions/{version_id}/relationships/build").get("data")
     if state in {"WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "PENDING_APPLE_RELEASE", "PROCESSING_FOR_DISTRIBUTION", "READY_FOR_DISTRIBUTION"}:
         if not linked or linked["id"] != build["id"]:
