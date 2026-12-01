@@ -154,6 +154,21 @@ def main():
     if not linked:
         api.request(f"/v1/appStoreVersions/{version_id}/relationships/build", "PATCH", ref("builds", build["id"]))
         print("Selected the existing build.")
+    localizations = api.collection(f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations")
+    english = one([item for item in localizations if item.get("attributes", {}).get("locale") == "en-US"], "English (U.S.) localization")
+    attributes = english.get("attributes", {})
+    if "whatsNew" not in attributes:
+        raise RuntimeError("English release notes were not returned. Check App Store Connect.")
+    if not attributes["whatsNew"]:
+        localization_id = english["id"]
+        api.request(f"/v1/appStoreVersionLocalizations/{localization_id}", "PATCH", {
+            "data": {
+                "type": "appStoreVersionLocalizations",
+                "id": localization_id,
+                "attributes": {"whatsNew": "Explore a refreshed shop, updated apiary controls, and improved bee and settings panels."}
+            }
+        })
+        print("Added English release notes.")
     if not submission:
         print("Creating a review submission.", flush=True)
         submission = api.request("/v1/reviewSubmissions", "POST", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"}, "relationships": {"app": ref("apps", app_id)}}})["data"]
