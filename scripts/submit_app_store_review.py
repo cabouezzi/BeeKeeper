@@ -108,6 +108,42 @@ def ref(kind, identifier):
     return {"data": {"type": kind, "id": identifier}}
 
 
+def complete_required_declarations(api, app_id, build_id):
+    build = api.request(f"/v1/builds/{build_id}", params={"fields[builds]": "usesNonExemptEncryption"})["data"]
+    if build.get("type") != "builds" or build.get("id") != build_id:
+        raise RuntimeError("Unexpected build response from App Store Connect.")
+    build_attributes = build.get("attributes", {})
+    if "usesNonExemptEncryption" not in build_attributes:
+        raise RuntimeError("The build encryption answer was not returned. Check App Store Connect.")
+    encryption = build_attributes["usesNonExemptEncryption"]
+    if encryption is not None and encryption is not False:
+        raise RuntimeError("The build encryption answer conflicts with the release audit. Check App Store Connect.")
+
+    infos = api.collection(f"/v1/apps/{app_id}/appInfos")
+    editable = [info for info in infos if info.get("attributes", {}).get("state") in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}]
+    info = one(editable, "editable app info")
+    declaration = api.request(f"/v1/appInfos/{info['id']}/ageRatingDeclaration", params={"fields[ageRatingDeclarations]": "sharedLocation,datingAndRelationships"})["data"]
+    if not isinstance(declaration, dict) or declaration.get("type") != "ageRatingDeclarations" or not declaration.get("id"):
+        raise RuntimeError("The editable app info has no age rating declaration. Check App Store Connect.")
+    attributes = declaration.get("attributes", {})
+    missing = {}
+    for field in ("sharedLocation", "datingAndRelationships"):
+        if field not in attributes:
+            raise RuntimeError(f"The age rating answer {field} was not returned. Check App Store Connect.")
+        if attributes[field] is None:
+            missing[field] = False
+        elif attributes[field] is not False:
+            raise RuntimeError(f"The age rating answer {field} conflicts with the release audit. Check App Store Connect.")
+
+    if encryption is None:
+        api.request(f"/v1/builds/{build_id}", "PATCH", {"data": {"type": "builds", "id": build_id, "attributes": {"usesNonExemptEncryption": False}}})
+        print("Completed the build encryption answer.")
+    if missing:
+        declaration_id = declaration["id"]
+        api.request(f"/v1/ageRatingDeclarations/{declaration_id}", "PATCH", {"data": {"type": "ageRatingDeclarations", "id": declaration_id, "attributes": missing}})
+        print("Completed the missing age rating answers.")
+
+
 def main():
     api = API()
     app = one(api.collection("/v1/apps", {"filter[bundleId]": BUNDLE}), "matching app")
@@ -151,6 +187,7 @@ def main():
             raise RuntimeError("The existing review item is not ready for review. Resolve it manually.")
     if len(items) > 1:
         raise RuntimeError("The review submission has duplicate items. Resolve it manually.")
+    complete_required_declarations(api, app_id, build["id"])
     if not linked:
         api.request(f"/v1/appStoreVersions/{version_id}/relationships/build", "PATCH", ref("builds", build["id"]))
         print("Selected the existing build.")
