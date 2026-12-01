@@ -71,16 +71,23 @@ struct GameWoodPanel: View {
     var cornerRadius: CGFloat = 24
 
     var body: some View {
+        GameWoodSurface()
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .compositingGroup()
+            .shadow(color: GameColors.panelShadow, radius: 6, y: 4)
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(GameColors.outline, lineWidth: 3))
+    }
+}
+
+struct GameWoodSurface: View {
+    var body: some View {
         GeometryReader { geometry in
             Image(.backgroundWood)
                 .resizable().scaledToFill()
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .overlay(GameColors.background.opacity(0.3))
         }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-        .compositingGroup()
-        .shadow(color: GameColors.panelShadow, radius: 6, y: 4)
-        .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(GameColors.outline, lineWidth: 3))
+        .clipped()
     }
 }
 
