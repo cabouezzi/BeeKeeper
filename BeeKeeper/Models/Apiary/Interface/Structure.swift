@@ -33,14 +33,14 @@ struct DiscreteRect: Codable {
 class Structure: BKNode, Model, Codable {
     var onChange: (() -> Void)?
     weak var ownerApiary: Apiary?
-    let id: UUID
+    var id: UUID
     var details: String = "A little something for the apiary."
     /// A set of bees assigned to the structure.For collectors, the bees with produce resources.
     fileprivate(set) var assignedBees: Set<Bee>
     var maximumAssignedBees: Int { didSet { onChange?() } }
     
     // Encoding is done automatically
-    private(set) var level: UInt { didSet { onChange?() } }
+    var level: UInt { didSet { onChange?() } }
     var maxLevel: UInt = 10
     
     /// The bounding rectangle of the structure on the apiary grid layout.

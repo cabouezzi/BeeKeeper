@@ -15,7 +15,6 @@ struct AccountState: Codable, Equatable, Sendable {
     var apiaries: [ApiaryState]
     var unlockedGenes: Set<GeneID>
     var activeResearch: TimedJobState<GeneID>?
-    var isTutorialComplete: Bool
 }
 
 private extension AccountState {
@@ -33,7 +32,6 @@ extension AccountState {
         unlockedGenes = try container.decode(Set<GeneID>.self, forKey: .unlockedGenes)
         activeResearch = try container.decodeIfPresent(TimedJobState<GeneID>.self, forKey: .activeResearch)
             ?? container.decodeIfPresent(TimedJobState<GeneID>.self, forKey: .research)
-        isTutorialComplete = try container.decode(Bool.self, forKey: .isTutorialComplete)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -43,7 +41,6 @@ extension AccountState {
         try container.encode(apiaries, forKey: .apiaries)
         try container.encode(unlockedGenes, forKey: .unlockedGenes)
         try container.encodeIfPresent(activeResearch, forKey: .activeResearch)
-        try container.encode(isTutorialComplete, forKey: .isTutorialComplete)
     }
 }
 

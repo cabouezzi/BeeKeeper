@@ -14,7 +14,7 @@ final class Account: Codable {
             bindResearch()
         }
     }
-    let id: UUID
+    var id: UUID
     var name: String = "The Apiary" {
         didSet {
             NotificationCenter.default.post(name: .didChangeName, object: nil)

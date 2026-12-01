@@ -10,6 +10,7 @@ import SceneKit
 
 struct ShopView: View {
     @Environment(\.universalDismiss) var universalDismiss
+    @Environment(\.playPopSound) private var playPopSound
     let viewModel: ShopViewModel
     @State private var flippedIndex: Int? = nil
 
@@ -86,7 +87,7 @@ struct ShopView: View {
                 })
                 
                 FlipView(isFlipped: binded, duration: 0.3, perspective: 0.3) {
-                    SFXManager.shared.playSound(.pop)
+                    playPopSound()
                 } front: {
                     ItemCellFront(item)
                         .if(!viewModel.canSelect(item)) { view in
@@ -174,5 +175,5 @@ struct ShopView: View {
     ShopView(viewModel: .init(items: [
         ShopItem(cost: Resources(honey: 100), product: { Hive() }),
         ShopItem(cost: Resources(pollen: 100), product: { Hive() }),
-    ]))
+    ], availableResources: { Resources() }))
 }

@@ -10,7 +10,7 @@ import SceneKit
 class Bee: SCNNode, Model, Producer, Codable, Identifiable {
     var onChange: (() -> Void)?
     weak var ownerApiary: Apiary?
-    let id: UUID
+    var id: UUID
     private enum AnimationState: Equatable {
         /// The case of being in the hive at night
         case dormant(_ hive: Hive)
@@ -341,10 +341,6 @@ class Bee: SCNNode, Model, Producer, Codable, Identifiable {
         animationPlayer.animation.animationDidStop = { [weak self] _, _, _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                if case .working(let structure) = self.animationState,
-                   let collector = structure as? Collector {
-                    try? collector.accept(self)
-                }
                 self.animationState = nextState
                 self.animationLoop()
             }

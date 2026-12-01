@@ -65,6 +65,19 @@ class ApiaryViewController: UIViewController {
             hostingController.view.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             hostingController.view.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         ])
+
+        let saveStatus = UIHostingController(rootView: GameSaveStatusView(store: GameStore.shared))
+        saveStatus.view.backgroundColor = .clear
+        saveStatus.view.layer.zPosition = 100
+        saveStatus.view.isUserInteractionEnabled = false
+        addChild(saveStatus)
+        view.addSubview(saveStatus.view)
+        saveStatus.didMove(toParent: self)
+        saveStatus.view.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            saveStatus.view.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            saveStatus.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8)
+        ])
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -129,7 +142,7 @@ class ApiaryViewController: UIViewController {
         node.runAction(action)
     }
     
-    func beginMovingStructure(_ structure: Structure, completion: (() throws -> Void)? = nil) {
+    func beginMovingStructure(_ structure: Structure) {
         guard case .idle = state else { return }
         let originalArea = structure.area
         let isNew = structure.parent == nil
@@ -178,17 +191,25 @@ class ApiaryViewController: UIViewController {
                     guard !overlapsExisting(at: previewArea) else {
                         throw ApiaryError.overlappingStructures
                     }
-                    try completion?()
-                    structure.area = previewArea
+                    let apiaryID = GameManager.shared.apiary.id
+                    let area = GridRect(x: previewArea.x, y: previewArea.y, width: previewArea.width, height: previewArea.height)
                     if isNew {
-                        do {
-                            try GameManager.shared.addStructure(structure)
-                        } catch {
-                            structure.area = originalArea
-                            throw error
+                        let kind: StructureKind
+                        switch structure {
+                        case is Hive: kind = .hive
+                        case is Incubator: kind = .incubator
+                        case is HoneyStorage: kind = .honeyStorage
+                        case is PollenStorage: kind = .pollenStorage
+                        case is Daisy: kind = .daisy
+                        case is Lavender: kind = .lavender
+                        case is Rose: kind = .rose
+                        default: throw GenericError.custom(message: "Unknown structure.")
                         }
+                        try GameStore.shared.send(.buyStructure(apiaryID: apiaryID, kind: kind, id: structure.id, area: area, at: .now))
+                        structure.removeFromParentNode()
+                    } else {
+                        try GameStore.shared.send(.moveStructure(apiaryID: apiaryID, structureID: structure.id, area: area))
                     }
-                    GameManager.shared.recordChange()
                     apiaryView.overlay.resources.update(animated: true)
                     clear(true)
                 } catch {
@@ -217,8 +238,7 @@ class ApiaryViewController: UIViewController {
             SKButton(texture: SKTexture.check, onTap: { clear() }),
             SKButton(texture: SKTexture.unlink, onTap: {
                 do {
-                    try bee.assign(to: nil)
-                    GameManager.shared.recordChange()
+                    try GameStore.shared.send(.assignBee(apiaryID: GameManager.shared.apiary.id, beeID: bee.id, structureID: nil))
                 } catch {
                     ErrorReporter.show(error)
                 }
@@ -231,8 +251,7 @@ class ApiaryViewController: UIViewController {
             structure.removeBubble()
             structure.showBubble(texture: .plus) {
                 do {
-                    try bee.assign(to: structure)
-                    GameManager.shared.recordChange()
+                    try GameStore.shared.send(.assignBee(apiaryID: GameManager.shared.apiary.id, beeID: bee.id, structureID: structure.id))
                 } catch {
                     ErrorReporter.show(error)
                 }
@@ -244,11 +263,9 @@ class ApiaryViewController: UIViewController {
     // MARK: - UI Navigation
     
     func popToShop() {
-        let viewModel = ShopViewModel { item in
+        let viewModel = ShopViewModel(availableResources: { GameManager.shared.getAllResources() }) { item in
             let structure = item.newProduct()
-            self.beginMovingStructure(structure) {
-                try GameManager.shared.remove(item.cost)
-            }
+            self.beginMovingStructure(structure)
         }
         let shopView = ShopView(viewModel: viewModel)
         popToMiniScreen(shopView)
@@ -284,7 +301,8 @@ class ApiaryViewController: UIViewController {
         }
         viewModel.onRelease = { [weak viewModel] in
             viewModel?.isPresented = false
-            GameManager.shared.releaseBees()
+            do { try GameStore.shared.send(.releaseBees(apiaryID: GameManager.shared.apiary.id)) }
+            catch { ErrorReporter.show(error) }
         }
         popToMiniScreen(beeView)
     }
@@ -298,6 +316,7 @@ class ApiaryViewController: UIViewController {
             hostingController.rootView
                 .dismissable()
                 .environment(\.hostingController, hostingController)
+                .environment(\.playPopSound, { SFXManager.shared.playSound(.pop) })
         )
         addChild(hostingController)
         
@@ -314,13 +333,39 @@ class ApiaryViewController: UIViewController {
     }
     
     func popToInspectionView(for structure: Structure) {
-        let viewModel = StructureDetailsViewModel(structure: structure)
+        let viewModel = makeStructureDetailsViewModel(for: structure)
         let view = StructureDetailsView(viewModel: viewModel)
         popToMiniScreen(view)
     }
+
+    func makeStructureDetailsViewModel(for structure: Structure) -> StructureDetailsViewModel {
+        StructureDetailsViewModel(
+            structure: structure,
+            apiaryID: { GameManager.shared.apiary.id },
+            bees: { GameManager.shared.apiary.bees },
+            honeycombCost: { hive in
+                guard let state = GameStore.shared.state, let apiary = state.activeApiary,
+                      let structure = apiary.structures.first(where: { $0.id == hive.id }),
+                      case .hive(let contents) = structure.contents else { return GamePricing.unavailable }
+                let workers = apiary.bees.filter { $0.assignedStructureID == hive.id }
+                return GamePricing.honeycombTerms(count: contents.honeycombs.count, workers: workers,
+                                                   tutorial: GameStore.shared.isTutorial).cost
+            },
+            incubationCost: {
+                guard let state = GameStore.shared.state, let apiary = state.activeApiary else { return GamePricing.unavailable }
+                return GamePricing.incubationCost(beeCount: apiary.bees.count, tutorial: GameStore.shared.isTutorial)
+            },
+            send: { try GameStore.shared.send($0) }
+        )
+    }
     
     func popToSettings() {
-        let settingsView = SettingsView()
+        let settings = SettingsManager.shared
+        let settingsView = SettingsView(
+            musicVolume: settings.$musicVolume.binding,
+            soundEffectsVolume: settings.$soundEffectsVolume.binding,
+            beeEffectsVolume: settings.$beeEffectsVolume.binding
+        )
         popToMiniScreen(settingsView)
     }
     
@@ -506,8 +551,7 @@ class ApiaryViewController: UIViewController {
         if gestureReconizer.state == .ended {
             if case ApiaryInteractionState.assigningWithDrag(let bee) = state, let target = beeTargetCache {
                 do {
-                    try bee.assign(to: target)
-                    GameManager.shared.recordChange()
+                    try GameStore.shared.send(.assignBee(apiaryID: GameManager.shared.apiary.id, beeID: bee.id, structureID: target.id))
                 } catch {
                     ErrorReporter.show(error)
                 }
@@ -517,6 +561,27 @@ class ApiaryViewController: UIViewController {
             state = .idle
             clearHud()
         }
+    }
+}
+
+private struct GameSaveStatusView: View {
+    let store: GameStore
+
+    var body: some View {
+        Group {
+            switch store.saveStatus {
+            case .failed: label("Save failed. Retrying…")
+            case .idle, .saving, .saved: EmptyView()
+            }
+        }
+    }
+
+    private func label(_ message: String) -> some View {
+        Text(message)
+        .font(.caption.bold())
+        .foregroundStyle(.white)
+        .padding(6)
+        .background(.black.opacity(0.6), in: Capsule())
     }
 }
 
@@ -574,7 +639,8 @@ extension ApiaryViewController: ModelVisitor {
     func visitHive(_ model: Hive) -> () {
         apiaryView.overlay.setButtons(title: model.name, [
             SKButton(texture: SKTexture.check, title: "Collect", onTap: {
-                GameManager.shared.collect(from: model)
+                do { try GameStore.shared.send(.collect(apiaryID: GameManager.shared.apiary.id, structureID: model.id)) }
+                catch { ErrorReporter.show(error) }
             }),
             SKButton(texture: .move, onTap: { [unowned self] in
                 beginMovingStructure(model)
@@ -599,7 +665,8 @@ extension ApiaryViewController: ModelVisitor {
     func visitFlower(_ model: Flower) -> () {
         apiaryView.overlay.setButtons(title: model.name, [
             SKButton(texture: SKTexture.check, title: "Collect", onTap: {
-                GameManager.shared.collect(from: model)
+                do { try GameStore.shared.send(.collect(apiaryID: GameManager.shared.apiary.id, structureID: model.id)) }
+                catch { ErrorReporter.show(error) }
             }),
             SKButton(texture: .move, onTap: { [unowned self] in
                 beginMovingStructure(model)

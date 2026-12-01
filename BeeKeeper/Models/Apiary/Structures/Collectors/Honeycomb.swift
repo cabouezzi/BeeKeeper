@@ -9,7 +9,7 @@ import SceneKit
 
 class Honeycomb: SCNNode, Collector, Codable {
     var onChange: (() -> Void)?
-    let id: UUID
+    var id: UUID
     unowned var hive: Hive?
     
     var containing: Resources = Resources() { didSet { onChange?() } }

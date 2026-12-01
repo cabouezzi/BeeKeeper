@@ -9,10 +9,17 @@ import SwiftUI
 
 struct NamePromptView: View {
     @Environment(\.universalDismiss) private var universalDismiss
-    @State private var name = GameManager.shared.account.name
+    @State private var name: String
     @State private var contentWidth: CGFloat = 0
-    
-    var onDismiss: () -> Void
+
+    private let rename: (String) throws -> Void
+    private let onDismiss: () -> Void
+
+    init(name: String, rename: @escaping (String) throws -> Void, onDismiss: @escaping () -> Void) {
+        _name = State(initialValue: name)
+        self.rename = rename
+        self.onDismiss = onDismiss
+    }
     
     var body: some View {
         ZStack {
@@ -38,8 +45,7 @@ struct NamePromptView: View {
                         guard !name.isEmpty else {
                             throw GenericError.custom(message: "Your name cannot be empty.")
                         }
-                        GameManager.shared.account.name = name
-                        GameManager.shared.recordChange()
+                        try rename(name)
                         universalDismiss()
                         onDismiss()
                     } catch {

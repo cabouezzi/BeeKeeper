@@ -31,20 +31,20 @@ struct EvolutionDetailsView: View {
                 .font(.caption)
             
             TimelineView(.animation) { _ in
-                switch EvolutionResearchManager.shared.researchState {
+                switch viewModel.researchState {
                 case .idle:
-                    if GameManager.shared.account.unlockedGenes.contains(viewModel.gene) {
+                    if viewModel.isOwned {
                         Text("Owned")
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
                             .background(Color.black.opacity(0.1))
                             .cornerRadius(10)
-                    } else {
+                    } else if let cost = viewModel.gene.cost {
                         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                             Text("Cost:")
                                 .fontWeight(.semibold)
-                            AttributedStringView(attributedString: viewModel.gene.cost.attributedString())
+                            AttributedStringView(attributedString: cost.attributedString())
                             
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,14 +54,16 @@ struct EvolutionDetailsView: View {
                         
                         Button("Research") {
                             do {
-                                try EvolutionResearchManager.shared.beginResearch(for: viewModel.gene)
-                                GameManager.shared.recordChange()
+                                try viewModel.startResearch()
                             } catch {
                                 ErrorReporter.show(error)
                             }
                         }
                         .foregroundColor(.white)
                         .buttonStyle(BubbleButtonStyle(color: .orange))
+                    } else {
+                        Text("Research unavailable")
+                            .fontWeight(.semibold)
                     }
                     
                 case .researching(let research):
@@ -86,9 +88,7 @@ struct EvolutionDetailsView: View {
                         .cornerRadius(12)
                     Button("Claim") {
                         do {
-                            try EvolutionResearchManager.shared.claimResearch()
-                            viewModel.unlockedGenes = viewModel.unlockedGenes.union([research.reward])
-                            GameManager.shared.recordChange()
+                            try viewModel.claimResearch(research.reward)
                         } catch {
                             ErrorReporter.show(error)
                         }
@@ -123,7 +123,7 @@ struct EvolutionDetailsView: View {
                 .ignoresSafeArea()
             HStack {
                 Spacer()
-                EvolutionDetailsView(viewModel: EvolutionDetailsViewModel())
+                EvolutionDetailsView(viewModel: EvolutionDetailsViewModel(activeResearch: nil, unlockedGenes: [], researchState: { .idle }, sendEvent: { _ in }))
                     .frame(maxWidth: geometry.size.width / 3)
             }
         }

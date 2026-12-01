@@ -142,5 +142,5 @@ struct BeeView: View {
 
 #Preview {
 //    BeeView(viewModel: .init(bees: []))
-    BeeView(viewModel: .init(bees: GameManager.shared.apiary.bees.sorted(by: { $0.nickname < $1.nickname })))
+    BeeView(viewModel: .init(bees: []))
 }

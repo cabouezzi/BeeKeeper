@@ -23,7 +23,7 @@ enum IncubatorError: LocalizedError {
 }
 
 class Incubator: Structure {
-    private(set) var currentIncubation: TimedReward<Bee>? {
+    var currentIncubation: TimedReward<Bee>? {
         didSet {
             oldValue?.onChange = nil
             bindIncubation()

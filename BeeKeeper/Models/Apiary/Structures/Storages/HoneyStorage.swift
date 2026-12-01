@@ -55,7 +55,7 @@ final class HoneyStorage: Container {
         updateFiller()
     }
     
-    private func updateFiller() {
+    func updateFiller() {
         var index = Float(fillers.count)
         if maximum.honey > 0 {
             index *= containing.honey / maximum.honey

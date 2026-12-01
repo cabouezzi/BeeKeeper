@@ -12,7 +12,7 @@ class TimedReward<T: Codable>: Codable {
     let duration: TimeInterval
     let reward: T
     let startDate: Date
-    private(set) var endDate: Date { didSet { onChange?() } }
+    var endDate: Date { didSet { onChange?() } }
 
     private enum CodingKeys: CodingKey {
         case duration, reward, startDate, endDate

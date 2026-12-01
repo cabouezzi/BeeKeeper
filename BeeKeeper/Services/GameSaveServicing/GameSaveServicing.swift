@@ -2,11 +2,8 @@ import Foundation
 
 @MainActor
 protocol GameSaveServicing {
-    func hasSave() async -> Bool
-    func loadAccount() async throws -> Account
-    func loadSnapshot() async throws -> GameState?
-    func saveAccount(_ account: Account) async throws
-    func saveSnapshot(_ snapshot: GameState, account: Account) async throws
+    func loadGame() async throws -> GameState?
+    func saveGame(_ state: GameState) async throws
 }
 
 enum GameSaveError: LocalizedError {

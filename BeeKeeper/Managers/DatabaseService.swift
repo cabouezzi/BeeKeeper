@@ -7,10 +7,6 @@
 
 import Foundation
 
-enum DatabaseServiceError: LocalizedError {
-    case accountNonexistant
-}
-
 class Wrapper: Codable, ModelVisitor {
     enum ModelKind: String, Codable {
         case unknown, bee, hive, incubator, honeyStorage, pollenStorage
@@ -85,32 +81,5 @@ class Wrapper: Codable, ModelVisitor {
     
     func visitPollenStorage(_ model: PollenStorage) -> ModelKind {
         return .pollenStorage
-    }
-}
-
-final class DatabaseService {
-    static let shared = DatabaseService()
-
-    private init() {}
-
-    func hasAccount() async -> Bool {
-        await LocalGameSaveService.shared.hasSave()
-    }
-
-    func createAccount() async throws {
-        let account = await MainActor.run { Account() }
-        try await LocalGameSaveService.shared.saveAccount(account)
-    }
-
-    func fetchAccount() async throws -> Account {
-        do {
-            return try await LocalGameSaveService.shared.loadAccount()
-        } catch GameSaveError.missingSave {
-            throw DatabaseServiceError.accountNonexistant
-        }
-    }
-
-    func saveAccount(_ account: Account) async throws {
-        try await LocalGameSaveService.shared.saveAccount(account)
     }
 }
