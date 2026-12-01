@@ -280,8 +280,6 @@ private struct ShopProductCard: View {
     @State private var flipID = UUID()
     @State private var flipAngle: Double = 0
     @State private var flipOpacity: Double = 1
-    @State private var headerHeight: CGFloat = 44
-    @State private var priceHeight: CGFloat = 48
 
     var body: some View {
         face
@@ -332,34 +330,34 @@ private struct ShopProductCard: View {
                 .padding(4)
                 .allowsHitTesting(false)
         }
-        .onPreferenceChange(ShopHeaderHeightKey.self) { if $0 > 0 { headerHeight = $0 } }
-        .onPreferenceChange(ShopPriceHeightKey.self) { if $0 > 0 { priceHeight = $0 } }
         .accessibilityIdentifier("shopCardFace-\(showDescription ? "back" : "front")-\(index)")
     }
 
     private var contents: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 4) {
-                Text(item.name)
-                    .font(.system(.caption, design: .rounded, weight: .heavy))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button(action: flip) {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 15, weight: .bold))
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
+            ZStack(alignment: .top) {
+                Color.clear
+                if let scene {
+                    ShopPreview(scene: scene, topInset: 8, bottomInset: 8)
+                        .accessibilityLabel("\(item.name) preview")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Show details")
-                .accessibilityIdentifier("shopInfoButton-\(index)")
-            }
-            .padding(.leading, 6)
-            .background {
-                GeometryReader { geometry in
-                    Color.clear.preference(key: ShopHeaderHeightKey.self, value: geometry.size.height)
+                HStack(spacing: 4) {
+                    Text(item.name)
+                        .font(.system(.caption, design: .rounded, weight: .heavy))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(action: flip) {
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 15, weight: .bold))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Show details")
+                    .accessibilityIdentifier("shopInfoButton-\(index)")
                 }
+                .padding(.leading, 6)
             }
-            Spacer(minLength: 45)
+            .frame(minHeight: 90, maxHeight: .infinity, alignment: .top)
             Button {
                 guard !isFlipping else { return }
                 purchase()
@@ -374,20 +372,9 @@ private struct ShopProductCard: View {
             .accessibilityLabel(purchaseLabel)
             .accessibilityHint(enabled ? "" : "Not enough resources")
             .accessibilityIdentifier("shopPurchaseButton-\(index)")
-            .background {
-                GeometryReader { geometry in
-                    Color.clear.preference(key: ShopPriceHeightKey.self, value: geometry.size.height)
-                }
-            }
         }
         .padding(6)
         .frame(minHeight: height, alignment: .top)
-        .background {
-            if let scene {
-                ShopPreview(scene: scene, topInset: headerHeight + 10, bottomInset: priceHeight + 10)
-                    .accessibilityLabel("\(item.name) preview")
-            }
-        }
     }
 
     private var descriptionFace: some View {
@@ -452,16 +439,6 @@ private struct ShopProductCard: View {
         let price = costs.isEmpty ? "Free" : costs.map { "\($0.name) \(GameResourceCost.amountText($0.amount))" }.joined(separator: ", ")
         return "Buy \(item.name), \(price)"
     }
-}
-
-private struct ShopHeaderHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-private struct ShopPriceHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 private struct ShopPrice: View {
