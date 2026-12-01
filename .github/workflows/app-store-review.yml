@@ -16,7 +16,7 @@ jobs:
   submit:
     if: github.ref == 'refs/heads/codex/app-store-submit-1-0-1'
     runs-on: ubuntu-latest
-    environment: app-store
+    environment: App Store Connect
     steps:
       - uses: actions/checkout@v4
       - name: Submit version 1.0.1 build 2
