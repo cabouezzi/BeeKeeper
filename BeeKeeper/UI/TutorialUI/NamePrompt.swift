@@ -52,7 +52,8 @@ struct NamePromptView: View {
                         ErrorReporter.show(error)
                     }
                 }
-                .buttonStyle(BubbleButtonStyle(color: .orange))
+                .foregroundStyle(GameColors.foreground)
+                .buttonStyle(BubbleButtonStyle(color: GameColors.primaryButton))
             }
             .foregroundStyle(Color.white)
             .padding()

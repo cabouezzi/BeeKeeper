@@ -25,3 +25,18 @@ UI/Shared/                Put shared visual parts here.
 - Keep mutable UI state on the main actor.
 
 Move current `*UI/` folders one feature at a time.
+
+## Visual style
+
+- Match the honey icon. Use rounded shapes, bold dark outlines, and warm colors.
+- Use small glossy highlights and raised buttons for a cartoon style.
+- Keep text clear. Apply shadows to shapes, not to text.
+- Use the structure info card as the first example of this style.
+
+## Colors
+
+- Use the semantic colors in `UI/Shared/GameColors.swift`.
+- Use separate names for resources, primary actions, surfaces, text, focus, and disabled controls.
+- Do not add inline RGB values or use system orange for themed UI.
+- Change a shared color at its source. Do not copy its RGB values into a view.
+- Apply button shadows to one background shape. Do not draw a second button as a shadow.

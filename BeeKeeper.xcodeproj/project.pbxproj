@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C010A5B92AC246AFB48BBD02 /* GameColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A5B92AC246AFB48BBD01 /* GameColors.swift */; };
 		1405AC1B2B145310003B0079 /* ModelBase.scn in Resources */ = {isa = PBXBuildFile; fileRef = 1405AC1A2B145310003B0079 /* ModelBase.scn */; };
 		1405AC2B2B15895A003B0079 /* GeneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1405AC2A2B15895A003B0079 /* GeneTests.swift */; };
 		1405AC2D2B158C3F003B0079 /* GeneNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1405AC2C2B158C3F003B0079 /* GeneNetwork.swift */; };
@@ -199,6 +200,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C010A5B92AC246AFB48BBD01 /* GameColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameColors.swift; sourceTree = "<group>"; };
 		1405AC1A2B145310003B0079 /* ModelBase.scn */ = {isa = PBXFileReference; lastKnownFileType = file.bplist; path = ModelBase.scn; sourceTree = "<group>"; };
 		1405AC2A2B15895A003B0079 /* GeneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneTests.swift; sourceTree = "<group>"; };
 		1405AC2C2B158C3F003B0079 /* GeneNetwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneNetwork.swift; sourceTree = "<group>"; };
@@ -399,6 +401,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		C010A5B92AC246AFB48BBD03 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				C010A5B92AC246AFB48BBD01 /* GameColors.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		141AC49B2B509C41006DD1F8 /* Components */ = {
 			isa = PBXGroup;
 			children = (
@@ -567,6 +577,7 @@
 				14A7DE862AD3AA5800D2FD4A /* EvolutionUI */,
 				145749442B619301004FAD7D /* BeeListUI */,
 				1471B96C2B676DB7006DE737 /* StructureDetailsUI */,
+				C010A5B92AC246AFB48BBD03 /* Shared */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -1220,6 +1231,7 @@
 				14835A072AB01091006D0290 /* Structure.swift in Sources */,
 				14835A0B2AB01091006D0290 /* Flower.swift in Sources */,
 				14B17EB62E00AAFC008F899D /* StructureDetailsView.swift in Sources */,
+				C010A5B92AC246AFB48BBD02 /* GameColors.swift in Sources */,
 				14835A132AB01091006D0290 /* Hive.swift in Sources */,
 				14B17EC82E0362B2008F899D /* FontMatchedLabelStyle.swift in Sources */,
 				146CA1DF2E04DF900025925F /* BindDimension.swift in Sources */,

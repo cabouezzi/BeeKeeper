@@ -30,21 +30,21 @@ struct SettingsView: View {
                 VStack(alignment: .leading) {
                     Label("Music Volume", systemImage: "music.note")
                     Slider(value: $musicVolume)
-                        .accentColor(.orange)
+                        .accentColor(GameColors.primaryButton)
                 }
                 
                 // Sound Effects
                 VStack(alignment: .leading) {
                     Label("Sound Effects", systemImage: "speaker.wave.2.fill")
                     Slider(value: $soundEffectsVolume)
-                        .accentColor(.orange)
+                        .accentColor(GameColors.primaryButton)
                 }
                 
                 // Sound Effects
                 VStack(alignment: .leading) {
                     Label("Buzzing", systemImage: "waveform.path")
                     Slider(value: $beeEffectsVolume)
-                        .accentColor(.orange)
+                        .accentColor(GameColors.primaryButton)
                 }
                 
                 // Buttons

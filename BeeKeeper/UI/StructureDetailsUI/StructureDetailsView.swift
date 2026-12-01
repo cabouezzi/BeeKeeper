@@ -1,341 +1,466 @@
-//
-//  StructureDetailsView.swift
-//  BeeKeeper
-//
-//  Created by Chaniel Abou-Ezzi on 6/16/25.
-//
-
 import SwiftUI
 
 struct StructureDetailsView: View {
-    @Environment(\.universalDismiss) var universalDismiss
+    @Environment(\.universalDismiss) private var universalDismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let viewModel: StructureDetailsViewModel
-    
-    @State private var contentHeight: CGFloat = 0
-    @State private var contentWidth: CGFloat = 0
-    @State private var showBeeList: Bool = false
-    @State private var showNamingScreen: Bool = false
-    @State private var newBeeName: String = ""
-    
+
+    @State private var showBeeList = false
+    @State private var showNamingScreen = false
+    @State private var selectedBee: Bee?
+    @State private var newBeeName = ""
+
     var body: some View {
-        ZStack {
-            if showNamingScreen {
-                NamePopUp()
-            } else if showBeeList {
-                BeesPopUp()
-            }
-            
-            MiniScreenView {
-                VStack(spacing: 10) {
-                    // Header
-                    HStack(alignment: .top) {
-                        VStack {
-                            Text(viewModel.structure.name ?? "Structure")
-                                .font(.system(.body, design: .rounded))
-                                .frame(maxWidth: .infinity)
-                            
-                            Text(viewModel.structure.details)
-                                .font(.caption)
-                        }
-                    }
-                    
-                    // MARK: Containers
-                    if let container = viewModel.structure as? Container {
-                        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                            GridRow {
-                                Text("Containing:").fontWeight(.semibold)
-                                TimelineView(.animation) { _ in
-                                    if container.containing.isEmpty() {
-                                        Text("Empty")
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    } else {
-                                        AttributedStringView(attributedString: container.containing.attributedString(roundDecimals: true))
-                                            .font(.caption)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                }
-                            }
-                            GridRow {
-                                Text("Capacity:").fontWeight(.semibold)
-                                if container.maximum.isEmpty() {
-                                    Text("Empty")
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                } else {
-                                    AttributedStringView(attributedString: container.maximum.attributedString())
-                                        .font(.caption)
-                                }
-                            }
-                            
-                            if let hive = viewModel.structure as? Hive {
-                                GridRow {
-                                    Text("Honeycombs:").fontWeight(.semibold)
-                                    Text("\(hive.honeycombs.count) / \(3)")
-                                }
-                                
-                                TimelineView(.animation) { context in
-                                    VStack {
-                                        SmartCountdownView(timeLeft: hive.currentConstruction?.timeRemaining ?? 0)
-                                            .font(.body)
-                                            .if(hive.currentConstruction == nil) { view in
-                                                view
-                                                    .frame(maxWidth: .infinity)
-                                                    .hidden()
-                                                    .overlay {
-                                                        let cost = viewModel.honeycombCost(for: hive)
-                                                        if cost.isEmpty() {
-                                                            Text("Free!")
-                                                                .bold()
-                                                        }
-                                                        if !cost.isEmpty() {
-                                                            AttributedStringView(attributedString: cost.attributedString(verbose: false))
-                                                        }
-                                                    }
-                                            }
-                                            .bubbleStyle(color: .black.opacity(0.1))
-                                        
-                                        if hive.constructionState == .idle {
-                                            Button("Build") {
-                                                do {
-                                                    try viewModel.startHoneycomb(in: hive)
-                                                } catch {
-                                                    ErrorReporter.show(error)
-                                                }
-                                            }
-                                            .buttonStyle(BubbleButtonStyle(color: .orange))
-                                        } else if hive.constructionState == .building {
-                                            Button("Building") {}
-                                                .buttonStyle(BubbleButtonStyle(color: .gray))
-                                            
-                                        } else if hive.constructionState == .finished {
-                                            Button("Build") {
-                                                do {
-                                                    try viewModel.claimHoneycomb(in: hive)
-                                                    universalDismiss()
-                                                } catch {
-                                                    ErrorReporter.show(error)
-                                                }
-                                            }
-                                            .buttonStyle(BubbleButtonStyle(color: .orange))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .bubbleStyle(color: .black.opacity(0.1))
-                    }
-                    
-                    // MARK: Basic info
-                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                        GridRow {
-                            Text("Area:").fontWeight(.semibold)
-                            Text("\(viewModel.structure.area.width) x \(viewModel.structure.area.height)")
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        GridRow {
-                            Text("Workers:").fontWeight(.semibold)
-                                .fixedSize()
-                            Text("\(viewModel.structure.assignedBees.count) / \(viewModel.structure.maximumAssignedBees)")
-                        }
-                        
-                        let columns: [GridItem] = Array(repeating: GridItem(.flexible(), spacing: 10), count: 5)
-                        LazyVGrid(columns: columns, alignment: .center, spacing: 10) {
-                            ForEach(0..<viewModel.structure.maximumAssignedBees, id: \.self) { i in
-                                VStack(spacing: 0) {
-                                    Image(.bee)
-                                        .renderingMode(.template)
-                                        .iconSize(.title1)
-                                        .foregroundColor(i < viewModel.structure.assignedBees.count ? .orange : .brown)
-                                    
-                                    if i < viewModel.structure.assignedBees.count {
-                                        Text(Array(viewModel.structure.assignedBees)[i].nickname)
-                                            .font(.caption)
-                                            .lineLimit(1)
-                                    } else {
-                                        Text("Assign")
-                                            .font(.caption)
-                                            .lineLimit(1)
-                                            .foregroundColor(Color.brown)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .onTapGesture {
-                                    if i >= viewModel.structure.assignedBees.count {
-                                        showBeeList = true
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .bubbleStyle(color: .black.opacity(0.1))
-                    
-                    // MARK: - Incubator
-                    if let incubator = viewModel.structure as? Incubator {
-                        TimelineView(.animation) { context in
-                            VStack {
-                                Text("Status").fontWeight(.semibold)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    SmartCountdownView(timeLeft: incubator.currentIncubation?.timeRemaining ?? 0)
-                                        .font(.body)
-                                        .if(incubator.currentIncubation == nil) { view in
-                                            view
-                                                .frame(maxWidth: .infinity)
-                                                .hidden()
-                                                .overlay {
-                                                    let cost = viewModel.incubationCost
-                                                    if cost.isEmpty() {
-                                                        Text("Free!")
-                                                            .bold()
-                                                    }
-                                                    if !cost.isEmpty() {
-                                                        AttributedStringView(attributedString: cost.attributedString(verbose: false))
-                                                    }
-                                                }
-                                        }
-                                        .bubbleStyle(color: .black.opacity(0.1))
-                                
-                                if incubator.state == .incubating {
-                                    Button("Hatch") {}
-                                    .buttonStyle(BubbleButtonStyle(color: .gray))
-                                    
-                                } else if incubator.state == .idle {
-                                    Button("Incubate") {
-                                        do {
-                                            try viewModel.startIncubation(in: incubator)
-                                        } catch {
-                                            ErrorReporter.show(error)
-                                        }
-                                    }
-                                    .buttonStyle(BubbleButtonStyle(color: .orange))
-                                } else if incubator.state == .finished {
-                                    Button("Hatch") {
-                                        showNamingScreen = true
-                                    }
-                                    .buttonStyle(BubbleButtonStyle(color: .orange))
-                                }
-                            }
-                            .bubbleStyle(color: .black.opacity(0.1))
-                        }
-                    }
-                }
-                .foregroundColor(Color(uiColor: .white))
-                .shadow(radius: 1, y: 2)
-                .font(.system(.caption, design: .rounded))
-                .bindHeight(to: $contentHeight)
-                .bindWidth(to: $contentWidth)
-            }
-        }
-    }
-    
-    @ViewBuilder
-    private func BeesPopUp() -> some View {
-        let beeViewModel = BeeViewModel(bees: viewModel.bees, selectedBee: nil)
-        ZStack {
-            Color.black
-                .opacity(0.7)
-                .ignoresSafeArea()
-                .frame(maxWidth: .infinity)
-                .onTapGesture {
-                    showBeeList = false
-                }
-            
-            VStack {
-                BeeSelectorView(viewModel: beeViewModel)
-                
-                Button("Assign") {
-                    do {
-                        if let bee = beeViewModel.selectedBee {
-                            try viewModel.assign(bee)
-                        }
-                        showBeeList = false
-                    } catch {
-                        ErrorReporter.show(error)
-                    }
-                }
-                .foregroundStyle(Color.white)
-                .buttonStyle(BubbleButtonStyle(color: .orange))
-            }
-            .frame(maxWidth: 200, maxHeight: contentHeight - 20)
-            .padding()
-            .background(
-                Image(.backgroundWood)
-                    .resizable()
-                    .scaledToFill()
-            )
-            .cornerRadius(20)
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .stroke(Color(uiColor: .darkBrown), lineWidth: 5)
-            )
-            .padding()
-        }
-        .zIndex(2)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-    
-    @ViewBuilder
-    private func NamePopUp() -> some View {
-        if let incubator = viewModel.structure as? Incubator {
+        GeometryReader { geometry in
             ZStack {
-                Color.black
-                    .opacity(0.7)
-                    .ignoresSafeArea()
-                    .frame(maxWidth: .infinity)
-                    .onTapGesture {
-                        showBeeList = false
+                backdrop(action: universalDismiss)
+                VStack(spacing: 0) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        header
+                        Rectangle().fill(GameColors.separator).frame(height: 1)
                     }
-                
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            if dynamicTypeSize.isAccessibilitySize {
+                                header
+                                Rectangle().fill(GameColors.separator).frame(height: 1)
+                            }
+                            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                                content(wide: geometry.size.width > 600 && !dynamicTypeSize.isAccessibilitySize)
+                            }
+                            .padding(18)
+                        }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
+                .frame(maxWidth: 640, maxHeight: min(450, max(180, geometry.size.height - 32)))
+                .background { woodPanel(cornerRadius: 24) }
+                .padding(.horizontal, 20)
+                .accessibilityIdentifier("structureInfoCard")
+
+                if showBeeList {
+                    beePicker(maxHeight: geometry.size.height - 40)
+                }
+                if showNamingScreen {
+                    namingCard(maxHeight: geometry.size.height - 32)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .foregroundStyle(GameColors.foreground)
+            .font(.system(.subheadline, design: .rounded))
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(iconName)
+                .resizable().scaledToFit()
+                .frame(width: 44, height: 44)
+                .padding(9)
+                .background { insetPanel(cornerRadius: 16, color: GameColors.focusedSurface.opacity(0.85)) }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(viewModel.structure.name ?? "Structure")
+                    .font(.system(.title2, design: .rounded, weight: .heavy))
+                Text(viewModel.structure.details)
+                    .font(.system(.caption, design: .rounded))
+                    .foregroundStyle(GameColors.secondaryForeground)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            closeButton(action: universalDismiss)
+        }
+        .padding(18)
+    }
+
+    private var iconName: String {
+        switch viewModel.structure {
+        case is Hive: return "hive"
+        case is Flower: return "flower"
+        case is HoneyStorage: return "honeySymbol"
+        case is PollenStorage: return "pollenSymbol"
+        case is Incubator: return "bee"
+        default: return "infoButton"
+        }
+    }
+
+    @ViewBuilder
+    private func content(wide: Bool) -> some View {
+        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+                          : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+        layout {
+            VStack(alignment: .leading, spacing: 14) {
+                workers
+                HStack {
+                    Label("Footprint", systemImage: "square.grid.2x2")
+                        .foregroundStyle(GameColors.secondaryForeground)
+                    Spacer()
+                    Text("\(viewModel.structure.area.width) × \(viewModel.structure.area.height)")
+                        .bold().monospacedDigit()
+                }
+                .font(.caption)
+                .padding(.horizontal, 4)
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            if viewModel.structure is Container || viewModel.structure is Incubator {
+                VStack(spacing: 14) {
+                    if let container = viewModel.structure as? Container {
+                        storage(container)
+                    }
+                    if let hive = viewModel.structure as? Hive {
+                        honeycombs(hive)
+                    }
+                    if let incubator = viewModel.structure as? Incubator {
+                        incubation(incubator)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        }
+    }
+
+    private var workers: some View {
+        section {
+            HStack {
+                Text("Worker bees").bold()
+                Spacer()
+                Text("\(viewModel.structure.assignedBees.count) / \(viewModel.structure.maximumAssignedBees)")
+                    .font(.caption.bold()).monospacedDigit()
+            }
+            if viewModel.structure.maximumAssignedBees == 0 {
+                Text("No workers needed here.")
+                    .font(.caption).foregroundStyle(GameColors.secondaryForeground)
+            } else {
+                let bees = viewModel.structure.assignedBees.sorted { $0.id.uuidString < $1.id.uuidString }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 66), spacing: 8)], spacing: 8) {
+                    ForEach(0..<viewModel.structure.maximumAssignedBees, id: \.self) { index in
+                        if index < bees.count {
+                            workerTile(name: bees[index].nickname, filled: true)
+                        } else {
+                            Button {
+                                selectedBee = nil
+                                showBeeList = true
+                            } label: {
+                                workerTile(name: "Assign", filled: false)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Assign a worker bee")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func workerTile(name: String, filled: Bool) -> some View {
+        VStack(spacing: 5) {
+            if filled {
+                Image("bee").resizable().scaledToFit().frame(width: 28, height: 28)
+            } else {
+                Image(systemName: "plus").font(.system(size: 20, weight: .bold))
+                    .frame(width: 28, height: 28)
+            }
+            Text(name).font(.caption2.bold()).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .background { insetPanel(cornerRadius: 14, color: filled ? GameColors.focusedSurface.opacity(0.8) : GameColors.normalSurface) }
+    }
+
+    private func storage(_ container: Container) -> some View {
+        section {
+            Text("Storage").bold()
+            if container.maximum.isEmpty() && container.containing.isEmpty() {
+                Text("Build a honeycomb to add storage.")
+                    .font(.caption).foregroundStyle(GameColors.secondaryForeground)
+            } else {
+                resourceRow("Honey", icon: "honeySymbol", amount: container.containing.honey, capacity: container.maximum.honey, color: GameColors.honey)
+                resourceRow("Pollen", icon: "pollenSymbol", amount: container.containing.pollen, capacity: container.maximum.pollen, color: GameColors.pollen)
+                resourceRow("Bee bread", icon: "beeBreadSymbol", amount: container.containing.beeBread, capacity: container.maximum.beeBread, color: GameColors.beeBread)
+                resourceRow("Money", icon: "honeySymbol", amount: container.containing.money, capacity: container.maximum.money, color: GameColors.progress)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func resourceRow(_ name: String, icon: String, amount: Float, capacity: Float, color: Color) -> some View {
+        if capacity > 0 || amount > 0 {
+            HStack(spacing: 9) {
+                Image(icon).resizable().scaledToFit().frame(width: 30, height: 30)
+                    .accessibilityHidden(true)
+                VStack(spacing: 5) {
+                    HStack {
+                        Text(name).font(.caption)
+                        Spacer()
+                        Text("\(amount.formatted(.number.precision(.fractionLength(0)))) / \(capacity.formatted(.number.precision(.fractionLength(0))))")
+                            .font(.caption.bold()).monospacedDigit()
+                    }
+                    ProgressView(value: min(max(Double(amount), 0), max(Double(capacity), 1)), total: max(Double(capacity), 1))
+                        .tint(color)
+                        .padding(2)
+                        .background(GameColors.progressTrack, in: Capsule())
+                        .overlay(Capsule().strokeBorder(GameColors.outline, lineWidth: 1.5))
+                        .accessibilityLabel("\(name) storage")
+                }
+            }
+        }
+    }
+
+    private func honeycombs(_ hive: Hive) -> some View {
+        section {
+            HStack {
+                Text("Honeycombs").bold()
+                Spacer()
+                Text("\(hive.honeycombs.count) / 3").font(.caption.bold())
+            }
+            switch hive.constructionState {
+            case .idle:
+                if hive.honeycombs.count >= 3 {
+                    Text("All honeycombs built.").font(.caption)
+                } else {
+                    cost(viewModel.honeycombCost(for: hive))
+                    actionButton("Build honeycomb") { perform { try viewModel.startHoneycomb(in: hive) } }
+                }
+            case .building:
+                countdown("Building", time: hive.currentConstruction?.timeRemaining ?? 0)
+                actionButton("Building…", enabled: false) {}
+            case .finished:
+                Text("Your honeycomb is ready!").font(.caption)
+                actionButton("Finish honeycomb") {
+                    perform {
+                        try viewModel.claimHoneycomb(in: hive)
+                        universalDismiss()
+                    }
+                }
+            }
+        }
+    }
+
+    private func incubation(_ incubator: Incubator) -> some View {
+        section {
+            Text("Incubation").bold()
+            switch incubator.state {
+            case .idle:
+                cost(viewModel.incubationCost)
+                actionButton("Incubate a bee") { perform { try viewModel.startIncubation(in: incubator) } }
+            case .incubating:
+                countdown("Growing", time: incubator.currentIncubation?.timeRemaining ?? 0)
+                actionButton("Incubating…", enabled: false) {}
+            case .finished:
+                Text("A new bee is ready to hatch!").font(.caption)
+                actionButton("Hatch bee") { showNamingScreen = true }
+            }
+        }
+    }
+
+    private func cost(_ resources: Resources) -> some View {
+        HStack {
+            Text("Cost").font(.caption).foregroundStyle(GameColors.secondaryForeground)
+            Spacer()
+            if resources.isEmpty() {
+                Text("Free").font(.caption.bold())
+            } else {
+                AttributedStringView(attributedString: resources.attributedString(delimiter: "  "))
+                    .font(.caption.bold())
+            }
+        }
+    }
+
+    private func countdown(_ title: String, time: TimeInterval) -> some View {
+        HStack {
+            Text(title).font(.caption)
+            Spacer()
+            SmartCountdownView(timeLeft: time).font(.caption.bold()).monospacedDigit()
+        }
+    }
+
+    private func beePicker(maxHeight: CGFloat) -> some View {
+        ZStack {
+            backdrop { showBeeList = false }
+            VStack(spacing: 14) {
+                HStack {
+                    Text("Choose a worker").font(.headline)
+                    Spacer()
+                    closeButton { showBeeList = false }
+                }
+                if viewModel.bees.isEmpty {
+                    Text("No bees yet. Hatch a bee in the incubator first.")
+                        .font(.subheadline)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 8) {
+                            ForEach(viewModel.bees, id: \.id) { bee in
+                                Button { selectedBee = bee } label: {
+                                    HStack {
+                                        Image("bee").resizable().scaledToFit().frame(width: 28, height: 28)
+                                        VStack(alignment: .leading) {
+                                            Text(bee.nickname).bold()
+                                            Text(bee.producerAssignment?.name ?? "Available")
+                                                .font(.caption)
+                                        }
+                                        Spacer()
+                                        if selectedBee?.id == bee.id { Image(systemName: "checkmark.circle.fill") }
+                                    }
+                                    .padding(10)
+                                    .background { insetPanel(cornerRadius: 12, color: selectedBee?.id == bee.id ? GameColors.focusedSurface : GameColors.normalSurface) }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    actionButton("Assign bee", enabled: selectedBee != nil) {
+                        guard let selectedBee else { return }
+                        perform {
+                            try viewModel.assign(selectedBee)
+                            showBeeList = false
+                        }
+                    }
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: 350, maxHeight: max(180, min(360, maxHeight)))
+            .background { woodPanel(cornerRadius: 22) }
+            .padding(20)
+        }
+    }
+
+    private func namingCard(maxHeight: CGFloat) -> some View {
+        ZStack {
+            backdrop { showNamingScreen = false }
+            ScrollView {
                 VStack(spacing: 16) {
-                    Text("A new bee has hatched!")
-                        .font(.body.bold())
-                        .fontDesign(.rounded)
-                        .foregroundStyle(Color.white)
-                    
+                    HStack {
+                        Text("Meet your new bee!").font(.headline)
+                        Spacer()
+                        closeButton { showNamingScreen = false }
+                    }
                     TextField("Name your new bee", text: $newBeeName)
                         .textFieldStyle(.plain)
-                        .bubbleStyle(color: .black.opacity(0.1))
-                    
-                    Button("OK") {
-                        do {
+                        .padding(12)
+                        .background { insetPanel(cornerRadius: 12, color: GameColors.background) }
+                    actionButton("Welcome to the apiary") {
+                        guard let incubator = viewModel.structure as? Incubator else { return }
+                        perform {
                             try viewModel.hatchBee(in: incubator, name: newBeeName)
                             showNamingScreen = false
                             universalDismiss()
-                        } catch {
-                            ErrorReporter.show(error)
                         }
                     }
-                    .buttonStyle(BubbleButtonStyle(color: .orange))
                 }
-                .frame(maxWidth: contentWidth - 40)
-                .foregroundStyle(Color.white)
-                .padding()
-                .background(
-                    Image(.backgroundWood)
-                        .resizable()
-                        .scaledToFill()
-                )
-                .cornerRadius(20)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color(uiColor: .darkBrown), lineWidth: 5)
-                )
-                .padding()
+                .padding(20)
             }
-            .zIndex(2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .frame(maxWidth: 380, maxHeight: max(0, min(dynamicTypeSize.isAccessibilitySize ? 450 : 260, maxHeight)))
+            .background { woodPanel(cornerRadius: 22) }
+            .padding(20)
         }
+    }
+
+    private func section<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(13)
+            .background { insetPanel(cornerRadius: 18, color: GameColors.panel) }
+    }
+
+    private func woodPanel(cornerRadius: CGFloat) -> some View {
+        GeometryReader { geometry in
+            Image(.backgroundWood)
+                .resizable().scaledToFill()
+                .frame(width: geometry.size.width, height: geometry.size.height)
+                .overlay(GameColors.background.opacity(0.3))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        .compositingGroup()
+        .shadow(color: GameColors.panelShadow, radius: 6, y: 4)
+        .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(GameColors.outline, lineWidth: 3))
+    }
+
+    private func insetPanel(cornerRadius: CGFloat, color: Color) -> some View {
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .fill(color.gradient)
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius - 2)
+                    .strokeBorder(GameColors.highlight.opacity(0.25), lineWidth: 2)
+                    .padding(3)
+            }
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(GameColors.insetOutline, lineWidth: 2))
+    }
+
+    private func actionButton(_ title: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(.subheadline, design: .rounded, weight: .bold))
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(StructureBubbleButtonStyle())
+        .disabled(!enabled)
+    }
+
+    private func closeButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "xmark").font(.system(size: 15, weight: .heavy))
+                .frame(width: 44)
+        }
+        .buttonStyle(StructureBubbleButtonStyle(horizontalPadding: 0))
+        .accessibilityLabel("Close")
+    }
+
+    private func backdrop(action: @escaping () -> Void) -> some View {
+        GameColors.backdrop
+            .ignoresSafeArea()
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
+            .accessibilityHidden(true)
+    }
+
+    private func perform(_ action: () throws -> Void) {
+        do { try action() } catch { ErrorReporter.show(error) }
+    }
+}
+
+private struct StructureBubbleButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var horizontalPadding: CGFloat = 12
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed && isEnabled
+        configuration.label
+            .foregroundStyle(isEnabled ? GameColors.foreground : GameColors.disabledForeground)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, 8)
+            .frame(minHeight: 44)
+            .background {
+                Capsule()
+                    .fill(LinearGradient(
+                        colors: isEnabled
+                            ? [GameColors.primaryButtonTop, GameColors.primaryButtonBottom]
+                            : [GameColors.disabledButtonTop, GameColors.disabledSurface],
+                        startPoint: .top, endPoint: .bottom
+                    ))
+                    .compositingGroup()
+                    .shadow(
+                        color: (isEnabled ? GameColors.primaryButtonShadow : GameColors.disabledButtonShadow).opacity(0.45),
+                        radius: pressed ? 1 : 3, y: pressed ? 1 : 3
+                    )
+                    .overlay(alignment: .top) {
+                        Capsule().fill(GameColors.highlight.opacity(isEnabled ? 0.35 : 0.15))
+                            .frame(height: 12)
+                            .padding(.horizontal, 9)
+                            .padding(.top, 5)
+                    }
+                    .overlay(Capsule().strokeBorder(GameColors.outline, lineWidth: 2.5))
+            }
+            .offset(y: pressed ? 2 : 0)
+            .padding(.bottom, 4)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
 #Preview {
-    let hiveModel = {
-        let hive = Hive()
-        try! Bee().assign(to: hive)
-        return StructureDetailsViewModel(
-            structure: hive, apiaryID: UUID.init, bees: { [] },
-            honeycombCost: { _ in Resources() }, incubationCost: { Resources() }, send: { _ in }
-        )
-    }()
-    StructureDetailsView(viewModel: hiveModel)
+    StructureDetailsView(viewModel: StructureDetailsViewModel(
+        structure: Hive(), apiaryID: UUID.init, bees: { [] },
+        honeycombCost: { _ in Resources() }, incubationCost: { Resources() }, send: { _ in }
+    ))
 }

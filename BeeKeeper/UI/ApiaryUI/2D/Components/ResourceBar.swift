@@ -6,6 +6,7 @@
 //
 
 import SpriteKit
+import SwiftUI
 
 class ResourceBar: SKSpriteNode {
     // Crops the filler node
@@ -22,7 +23,7 @@ class ResourceBar: SKSpriteNode {
     
     private var symbolNode: SKSpriteNode!
     
-    var barColor: UIColor = .orange {
+    var barColor: UIColor = UIColor(GameColors.honey) {
         didSet { filledNode.color = barColor }
     }
     

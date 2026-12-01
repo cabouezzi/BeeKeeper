@@ -79,10 +79,12 @@ struct BeeView: View {
                             
                             ConfirmableButton(action: viewModel.onRelease, label: {
                                 Text("Release Bees")
-                                    .bubbleStyle(color: .orange)
+                                    .foregroundStyle(GameColors.foreground)
+                                    .bubbleStyle(color: GameColors.primaryButton)
                             }, okLabel: {
                                 Text("Confirm")
-                                    .bubbleStyle(color: .orange)
+                                    .foregroundStyle(GameColors.foreground)
+                                    .bubbleStyle(color: GameColors.primaryButton)
                             }, cancelLabel: {
                                 Text("Cancel")
                                     .bubbleStyle(color: .black.opacity(0.1))

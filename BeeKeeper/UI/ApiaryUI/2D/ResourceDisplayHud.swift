@@ -6,6 +6,7 @@
 //
 
 import SpriteKit
+import SwiftUI
 
 final class ResourceDisplayHud: SKNode {
     var honeyBar: ResourceBar?
@@ -32,13 +33,13 @@ final class ResourceDisplayHud: SKNode {
         let xOffset = barSize.height
         
         // Setup honey display
-        honeyBar = ResourceBar(containing: 1, capacity: 1, color: .orange, size: barSize, symbolImageName: "honeySymbol")
+        honeyBar = ResourceBar(containing: 1, capacity: 1, color: UIColor(GameColors.honey), size: barSize, symbolImageName: "honeySymbol")
         honeyBar?.position.x = size.width - xOffset
         honeyBar?.position.y = size.height - yOffset
         addChild(honeyBar!)
         
         // Setup pollen display
-        pollenBar = ResourceBar(containing: 1, capacity: 1, color: .systemYellow, size: barSize, symbolImageName: "pollenSymbol")
+        pollenBar = ResourceBar(containing: 1, capacity: 1, color: UIColor(GameColors.pollen), size: barSize, symbolImageName: "pollenSymbol")
         pollenBar?.position.x = size.width - xOffset
         pollenBar?.position.y = (honeyBar?.frame.minY ?? size.height - yOffset) - verticalBarSpacing
         
@@ -52,7 +53,7 @@ final class ResourceDisplayHud: SKNode {
         #endif
         
         if showBeeBread {
-            beeBreadBar = ResourceBar(containing: 1, capacity: 1, color: .baige, size: barSize, symbolImageName: "beeBreadSymbol")
+            beeBreadBar = ResourceBar(containing: 1, capacity: 1, color: UIColor(GameColors.beeBread), size: barSize, symbolImageName: "beeBreadSymbol")
             beeBreadBar?.position.x = size.width - xOffset
             beeBreadBar?.position.y = (pollenBar?.frame.minY ?? (honeyBar?.frame.minY ?? size.height - yOffset)) - verticalBarSpacing
             addChild(beeBreadBar!)

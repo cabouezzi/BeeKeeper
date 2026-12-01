@@ -59,8 +59,8 @@ struct EvolutionDetailsView: View {
                                 ErrorReporter.show(error)
                             }
                         }
-                        .foregroundColor(.white)
-                        .buttonStyle(BubbleButtonStyle(color: .orange))
+                        .foregroundStyle(GameColors.foreground)
+                        .buttonStyle(BubbleButtonStyle(color: GameColors.primaryButton))
                     } else {
                         Text("Research unavailable")
                             .fontWeight(.semibold)
@@ -93,8 +93,8 @@ struct EvolutionDetailsView: View {
                             ErrorReporter.show(error)
                         }
                     }
-                    .foregroundColor(.white)
-                    .buttonStyle(BubbleButtonStyle(color: .orange))
+                    .foregroundStyle(GameColors.foreground)
+                    .buttonStyle(BubbleButtonStyle(color: GameColors.primaryButton))
                 }
             }
         }

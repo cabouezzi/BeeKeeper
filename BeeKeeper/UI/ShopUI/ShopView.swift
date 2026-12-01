@@ -159,7 +159,8 @@ struct ShopView: View {
                     universalDismiss()
                 }
             }
-            .buttonStyle(BubbleButtonStyle(color: viewModel.canSelect(item) ? .orange : .gray))
+            .foregroundStyle(GameColors.foreground)
+            .buttonStyle(BubbleButtonStyle(color: viewModel.canSelect(item) ? GameColors.primaryButton : GameColors.disabledSurface))
         }
         .padding()
         .foregroundStyle(Color.white)
