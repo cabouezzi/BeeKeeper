@@ -3,6 +3,29 @@ import XCTest
 
 final class BeeKeeperTests: XCTestCase {
     @MainActor
+    func testHUDButtonsRemainTappableAfterSetup() throws {
+        let overlay = ApiaryOverlay(size: .zero)
+        let buttons = [overlay.shopButton, overlay.evolutionButton, overlay.settingsButton, overlay.beesButton]
+        var activated: [Int] = []
+        for (index, button) in buttons.enumerated() {
+            button.onTap { activated.append(index) }
+        }
+
+        for size in [CGSize(width: 667, height: 375), CGSize(width: 874, height: 402)] {
+            overlay.size = size
+            overlay.setup()
+            activated.removeAll()
+            for button in buttons {
+                let center = button.convert(CGPoint.zero, to: overlay)
+                let hit = try XCTUnwrap(overlay.nodes(at: center).first(where: { $0.isUserInteractionEnabled }) as? SKButton)
+                XCTAssertTrue(hit === button)
+                hit.activate()
+            }
+            XCTAssertEqual(activated, Array(buttons.indices))
+        }
+    }
+
+    @MainActor
     func testShopCategoriesKeepCatalogIdentityAndSelectTheDisplayedItem() {
         let catalog = [
             ShopItem(cost: Resources(honey: 10), product: { Hive() }),

@@ -26,6 +26,10 @@ final class ResourceDisplayHud: SKNode {
     
     func layout() {
         guard let size = scene?.frame.size else { return }
+        removeAllChildren()
+        honeyBar = nil
+        pollenBar = nil
+        beeBreadBar = nil
         
         let barSize = CGSize(width: size.height / 12 * 5, height: size.height / 12)
         let verticalBarSpacing = barSize.height * 0.8

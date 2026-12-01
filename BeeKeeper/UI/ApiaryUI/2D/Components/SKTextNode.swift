@@ -7,8 +7,6 @@
 
 import SpriteKit
 
-import SpriteKit
-
 open class SKTextNode: SKSpriteNode {
     private var label = SKLabelNode()
     private var shadowLabel = SKLabelNode()
@@ -25,7 +23,7 @@ open class SKTextNode: SKSpriteNode {
         get { label.fontColor }
         set {
             label.fontColor = newValue
-            shadowLabel.fontColor = newValue?.withAlphaComponent(0.25)
+            shadowLabel.fontColor = .clear
         }
     }
 
@@ -40,11 +38,8 @@ open class SKTextNode: SKSpriteNode {
     open var fontName: String? {
         get { label.fontName }
         set {
-            if let name = newValue {
-                let boldName = "\(name)-Bold"
-                label.fontName = boldName
-                shadowLabel.fontName = boldName
-            }
+            label.fontName = newValue
+            shadowLabel.fontName = newValue
         }
     }
 
@@ -53,6 +48,7 @@ open class SKTextNode: SKSpriteNode {
         set {
             label.text = newValue
             shadowLabel.text = newValue
+            update()
         }
     }
 

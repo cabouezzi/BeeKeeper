@@ -8,6 +8,7 @@
 import SceneKit
 import SpriteKit
 import Combine
+import SwiftUI
 
 class ApiaryOverlay: SKScene {
     let resources = ResourceDisplayHud()
@@ -25,6 +26,7 @@ class ApiaryOverlay: SKScene {
     private var buttonsCache: Set<SKNode> = []
     private weak var currentHud: SKNode?
     private let sharedHud = SKNode()
+    private var nameDecoration: [SKNode] = []
     
     // For syncing the apiary name
     private var cancellables = Set<AnyCancellable>()
@@ -62,6 +64,13 @@ class ApiaryOverlay: SKScene {
     }
     
     func setup() {
+        guard size.width > 0, size.height > 0 else { return }
+        for node in nameDecoration { node.removeFromParent() }
+        nameDecoration.removeAll()
+        nameNode.removeFromParent()
+        sharedHud.removeFromParent()
+        sharedHud.removeAllChildren()
+        resources.removeFromParent()
         addChild(resources)
         resources.layout()
         resources.update(animated: false)
@@ -77,6 +86,7 @@ class ApiaryOverlay: SKScene {
         beesButton.size = CGSize(width: buttonSize, height: buttonSize)
         beesButton.position.x = size.width - section / 2 - spacing
         beesButton.position.y = resources.calculateAccumulatedFrame().minY - buttonSize / 2 - spacing
+        styleToolbarButton(beesButton, symbol: "", imageName: "bee")
         sharedHud.addChild(beesButton)
         
         // Settings
@@ -84,6 +94,7 @@ class ApiaryOverlay: SKScene {
         settingsButton.size = CGSize(width: buttonSize, height: buttonSize)
         settingsButton.position.x = size.width - section / 2 - spacing
         settingsButton.position.y = beesButton.frame.minY - buttonSize / 2 - spacing
+        styleToolbarButton(settingsButton, symbol: "gearshape.fill")
         sharedHud.addChild(settingsButton)
         
         // Shop
@@ -92,6 +103,7 @@ class ApiaryOverlay: SKScene {
         shopButton.size = CGSize(width: shopButtonSize, height: shopButtonSize)
         shopButton.position.x = shopButtonSize / 2 + spacing * 2
         shopButton.position.y = shopButtonSize / 2 + spacing * 2
+        styleToolbarButton(shopButton, symbol: "basket.fill", primary: true)
         sharedHud.addChild(shopButton)
         
         // Evolution
@@ -99,14 +111,12 @@ class ApiaryOverlay: SKScene {
         evolutionButton.size = CGSize(width: shopButtonSize, height: shopButtonSize)
         evolutionButton.position.x = size.width - shopButtonSize / 2 - spacing * 2
         evolutionButton.position.y = shopButtonSize / 2 + spacing * 2
+        styleToolbarButton(evolutionButton, symbol: "atom", primary: true)
         sharedHud.addChild(evolutionButton)
         
         // Name
-        nameNode.size = CGSize(width: size.width * 5 / 12, height: buttonSize)
-        nameNode.fontName = UIFont(
-            descriptor: UIFont.systemFont(ofSize: nameNode.fontSize).fontDescriptor.withDesign(.rounded)!,
-            size: nameNode.fontSize
-        ).fontName
+        nameNode.size = CGSize(width: min(size.width * 0.3, 260), height: buttonSize)
+        nameNode.fontName = "ArialRoundedMTBold"
         
         let maskPath = CGPath(
             roundedRect: CGRect(
@@ -129,8 +139,17 @@ class ApiaryOverlay: SKScene {
         cropNode.addChild(nameNode)
         cropNode.position = CGPoint(x: spacing + nameNode.size.width / 2, y: resources.calculateAccumulatedFrame().maxY - nameNode.size.height / 2)
 
+        nameNode.fontColor = UIColor(GameColors.foreground)
+
+        let border = SKShapeNode(path: maskPath)
+        border.fillColor = .clear
+        border.strokeColor = UIColor(GameColors.outline)
+        border.lineWidth = 3
+        border.position = cropNode.position
+        border.zPosition = cropNode.zPosition + 1
+
         let shadow = SKShapeNode(path: maskPath)
-        shadow.fillColor = .darkBrown
+        shadow.fillColor = UIColor(GameColors.panelShadow)
         shadow.position = cropNode.position
         shadow.position.x += 3
         shadow.position.y -= 5
@@ -140,6 +159,8 @@ class ApiaryOverlay: SKScene {
         // 4. Add to scene
         addChild(cropNode)
         addChild(shadow)
+        addChild(border)
+        nameDecoration = [cropNode, shadow, border]
         
 #if DEBUG
         for (index, button) in leftButtons.enumerated() {
@@ -147,6 +168,8 @@ class ApiaryOverlay: SKScene {
             button.size = CGSize(width: buttonSize, height: buttonSize)
             button.position.x = section / 2 + spacing
             button.position.y = cropNode.calculateAccumulatedFrame().minY - (CGFloat(index) + 1) * section
+            let symbols = ["trophy.fill", "checklist", "map.fill"]
+            styleToolbarButton(button, symbol: symbols[index], unavailable: true)
             sharedHud.addChild(button)
         }
 #endif
@@ -154,6 +177,69 @@ class ApiaryOverlay: SKScene {
         addChild(sharedHud)
     }
     
+    private func styleToolbarButton(
+        _ button: SKButton,
+        symbol: String,
+        imageName: String? = nil,
+        primary: Bool = false,
+        unavailable: Bool = false
+    ) {
+        button.childNode(withName: "hudTile")?.removeFromParent()
+        button.texture = nil
+        button.color = .clear
+
+        let tile = SKNode()
+        tile.name = "hudTile"
+        button.addChild(tile)
+
+        let inset: CGFloat = 2
+        let rect = CGRect(
+            x: -button.size.width / 2 + inset,
+            y: -button.size.height / 2 + inset + 2,
+            width: button.size.width - inset * 2,
+            height: button.size.height - inset * 2 - 2
+        )
+        let radius = rect.width * 0.3
+        let shadow = SKShapeNode(rect: rect.offsetBy(dx: 0, dy: -2), cornerRadius: radius)
+        shadow.fillColor = UIColor(GameColors.panelShadow)
+        shadow.strokeColor = .clear
+        tile.addChild(shadow)
+
+        let surface = SKShapeNode(rect: rect, cornerRadius: radius)
+        surface.fillColor = UIColor(unavailable ? GameColors.disabledSurface :
+            (primary ? GameColors.primaryButton : GameColors.background))
+        surface.strokeColor = UIColor(GameColors.outline)
+        surface.lineWidth = 3
+        surface.zPosition = 1
+        tile.addChild(surface)
+
+        let highlight = SKShapeNode(rect: CGRect(
+            x: rect.minX + rect.width * 0.2,
+            y: rect.maxY - rect.height * 0.16,
+            width: rect.width * 0.6,
+            height: max(2, rect.height * 0.035)
+        ), cornerRadius: 2)
+        highlight.fillColor = UIColor(GameColors.highlight).withAlphaComponent(0.45)
+        highlight.strokeColor = .clear
+        highlight.zPosition = 2
+        tile.addChild(highlight)
+
+        let configuration = UIImage.SymbolConfiguration(pointSize: 64, weight: .bold)
+        let image = imageName.flatMap { UIImage(named: $0) } ?? UIImage(systemName: symbol, withConfiguration: configuration)
+        if let image {
+            let glyph = SKSpriteNode(texture: SKTexture(image: image))
+            glyph.color = UIColor(unavailable ? GameColors.disabledForeground : GameColors.foreground)
+            glyph.colorBlendFactor = imageName == nil ? 1 : 0
+            let maxDimension = max(glyph.size.width, glyph.size.height)
+            if maxDimension > 0 {
+                let scale = rect.width * 0.52 / maxDimension
+                glyph.size = CGSize(width: glyph.size.width * scale, height: glyph.size.height * scale)
+            }
+            glyph.zPosition = 3
+            tile.addChild(glyph)
+        }
+    }
+
     func setButtons (title: String? = nil, _ buttons: SKButton...) {
         setButtons(title: title, buttons)
     }

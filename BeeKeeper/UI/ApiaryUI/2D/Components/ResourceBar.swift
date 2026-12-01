@@ -64,13 +64,18 @@ class ResourceBar: SKSpriteNode {
         // Calculate the new width
         var width: CGFloat = 1
         if capacity != 0 {
-            width = CGFloat(containing / capacity) * size.width
+            width = max(0, min(1, CGFloat(containing / capacity))) * size.width
         }
         let action = SKAction.resize(toWidth: width, duration: animated ? 1 : 0)
         action.timingMode = .easeOut
         filledNode.run(action)
         // TODO: Animate number as well
         label.text = String(format: "%.0f / %.0f", floor(containing), floor(capacity))
+        label.fontSize = size.height * 0.43
+        let availableWidth = size.width - size.height * 0.8
+        if label.frame.width > availableWidth {
+            label.fontSize *= availableWidth / label.frame.width
+        }
     }
     
     private func setupCropNode() {
@@ -90,15 +95,15 @@ class ResourceBar: SKSpriteNode {
         var transform = CGAffineTransform(translationX: -size.width, y: -size.height / 2)
         let path = CGPath(roundedRect: CGRect(x: 0, y: 0, width: size.width, height: size.height), cornerWidth: 12, cornerHeight: 12, transform: &transform)
         capacityNode = SKShapeNode(path: path)
-        capacityNode.fillColor = UIColor(white: 0.98, alpha: 0.5)
+        capacityNode.fillColor = UIColor(GameColors.background)
         capacityNode.strokeColor = .clear
         capacityNode.zPosition = 0
         cropNode.addChild(capacityNode)
         
         outlineNode = SKShapeNode(path: path)
         outlineNode.fillColor = .clear
-        outlineNode.strokeColor = .white
-        outlineNode.lineWidth = 2
+        outlineNode.strokeColor = UIColor(GameColors.outline)
+        outlineNode.lineWidth = 3
         outlineNode.zPosition = 2
         addChild(outlineNode)
         
@@ -114,7 +119,7 @@ class ResourceBar: SKSpriteNode {
         tintNode = SKShapeNode(path: path)
         tintNode.position.x = capacityNode.position.x - size.width / 2
         tintNode.position.y = size.height / 2 - inset
-        tintNode.fillColor = UIColor(white: 1, alpha: 0.5)
+        tintNode.fillColor = UIColor(GameColors.highlight).withAlphaComponent(0.28)
         tintNode.strokeColor = .clear
         tintNode.zPosition = 2
         cropNode.addChild(tintNode)
@@ -132,11 +137,11 @@ class ResourceBar: SKSpriteNode {
         
         label = SKLabelNode()
         label.fontName = "ArialRoundedMTBold"
-        label.fontColor = .white
-        label.fontSize = size.height * 0.5
+        label.fontColor = UIColor(GameColors.foreground)
+        label.fontSize = size.height * 0.43
         label.horizontalAlignmentMode = .left
         label.verticalAlignmentMode = .center
-        label.position.x = capacityNode.position.x - size.width + label.fontSize
+        label.position.x = capacityNode.position.x - size.width + size.height * 0.22
         label.zPosition = 4
         addChild(label)
         
