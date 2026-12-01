@@ -52,6 +52,7 @@ struct ShopView: View {
                 Spacer()
                 Image("beekeeper").resizable().scaledToFit()
                     .frame(width: height * 0.9, height: height)
+                    .scaleEffect(x: -1, y: 1)
                     .rotationEffect(.degrees(shown && !reduceMotion ? -8 : 0), anchor: .bottom)
                     .offset(y: shown || reduceMotion ? 0 : 140)
                     .opacity(shown ? 1 : 0)
@@ -95,7 +96,15 @@ struct ShopView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
-        .background { GameColors.background.ignoresSafeArea(edges: [.horizontal, .bottom]) }
+        .background {
+            GeometryReader { geometry in
+                Image(.backgroundWood).resizable().scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .overlay(GameColors.background.opacity(0.72))
+                    .clipped()
+            }
+            .ignoresSafeArea(edges: [.horizontal, .bottom])
+        }
         .overlay(alignment: .top) {
             Rectangle().fill(GameColors.insetOutline)
                 .frame(height: 4).ignoresSafeArea(edges: .horizontal)
@@ -112,11 +121,22 @@ struct ShopView: View {
                         .font(.system(.caption, design: .rounded, weight: .heavy))
                         .padding(.horizontal, 10)
                         .frame(minHeight: 44)
-                        .background(category == option ? GameColors.background : GameColors.disabledSurface)
-                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12))
-                        .overlay {
-                            UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12)
-                                .strokeBorder(GameColors.outline, lineWidth: 2)
+                        .background {
+                            UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
+                                .fill(LinearGradient(
+                                    colors: category == option
+                                        ? [GameColors.primaryButtonTop, GameColors.primaryButtonBottom]
+                                        : [GameColors.background, GameColors.normalSurface],
+                                    startPoint: .top, endPoint: .bottom
+                                ))
+                                .overlay(alignment: .top) {
+                                    Capsule().fill(GameColors.highlight.opacity(0.3))
+                                        .frame(height: 6).padding(.horizontal, 8).padding(.top, 5)
+                                }
+                                .overlay {
+                                    UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
+                                        .strokeBorder(GameColors.outline, lineWidth: 2.5)
+                                }
                         }
                 }
                 .buttonStyle(.plain)
@@ -124,15 +144,8 @@ struct ShopView: View {
                 .accessibilityIdentifier("shopCategory-\(option.rawValue.lowercased())")
             }
             Spacer(minLength: 0)
-            Button(action: close) {
-                Image(systemName: "xmark").font(.system(size: 18, weight: .heavy))
-                    .frame(width: 44, height: 44)
-                    .background(GameColors.primaryButton, in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(GameColors.outline, lineWidth: 2))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
-            .accessibilityIdentifier("gamePanelClose")
+            GameCloseButton(action: close)
+                .frame(width: 44, height: 44, alignment: .top)
         }
         .padding(.horizontal, 12)
     }
@@ -206,9 +219,23 @@ private struct ShopProductCard: View {
             }
         }
         .frame(height: height)
-        .background(GameColors.normalSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(GameColors.insetOutline, lineWidth: 2))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .background {
+            RoundedRectangle(cornerRadius: 18)
+                .fill(GameColors.normalSurface)
+                .shadow(color: GameColors.panelShadow, radius: 3, y: 3)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(GameColors.outline, lineWidth: 2.5)
+                .allowsHitTesting(false)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(GameColors.highlight.opacity(0.3), lineWidth: 1.5)
+                .padding(4)
+                .allowsHitTesting(false)
+        }
         .accessibilityIdentifier("shopItem-\(index)")
     }
 
@@ -222,7 +249,14 @@ private struct ShopProductCard: View {
             Text(item.name).font(.system(.caption, design: .rounded, weight: .heavy))
                 .frame(maxWidth: .infinity, minHeight: 26)
                 .fixedSize(horizontal: false, vertical: true)
-                .background(GameColors.primaryButtonTop)
+                .background {
+                    LinearGradient(colors: [GameColors.primaryButtonTop, GameColors.focusedSurface],
+                                   startPoint: .top, endPoint: .bottom)
+                        .overlay(alignment: .top) {
+                            Capsule().fill(GameColors.highlight.opacity(0.3))
+                                .frame(height: 5).padding(.horizontal, 16).padding(.top, 4)
+                        }
+                }
             ZStack(alignment: .topTrailing) {
                 Group {
                     if showDescription {
@@ -248,15 +282,14 @@ private struct ShopProductCard: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .frame(minHeight: 45)
-            .background(GameColors.highlight.opacity(0.22))
+            .background(GameColors.background.gradient)
             Button(action: purchase) {
-                GameResourceCost(resources: item.cost, compact: true)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                ShopPrice(resources: item.cost)
                     .padding(.horizontal, 5)
-                    .background(enabled ? GameColors.primaryButton : GameColors.disabledSurface)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ShopPriceButtonStyle())
             .disabled(!enabled)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(purchaseLabel)
@@ -269,6 +302,63 @@ private struct ShopProductCard: View {
         let costs = GameResourceCost.items(item.cost)
         let price = costs.isEmpty ? "Free" : costs.map { "\($0.name) \(GameResourceCost.amountText($0.amount))" }.joined(separator: ", ")
         return "Buy \(item.name), \(price)"
+    }
+}
+
+private struct ShopPrice: View {
+    let resources: Resources
+
+    var body: some View {
+        let costs = GameResourceCost.items(resources)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                if costs.isEmpty {
+                    Text("Free").font(.system(.footnote, design: .rounded, weight: .bold))
+                } else {
+                    ForEach(costs) { item in priceItem(item) }
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .center, spacing: 1) {
+                ForEach(costs) { item in priceItem(item) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func priceItem(_ item: GameResourceCost.Item) -> some View {
+        HStack(spacing: 2) {
+            Image(item.iconName).resizable().scaledToFit()
+                .frame(width: 18, height: 18).accessibilityHidden(true)
+            Text(GameResourceCost.amountText(item.amount))
+                .font(.system(.footnote, design: .rounded, weight: .bold))
+                .monospacedDigit().fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct ShopPriceButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed && isEnabled
+        configuration.label
+            .foregroundStyle(isEnabled ? GameColors.foreground : GameColors.disabledForeground)
+            .background {
+                Rectangle().fill(LinearGradient(
+                    colors: isEnabled
+                        ? [GameColors.primaryButtonTop, GameColors.primaryButtonBottom]
+                        : [GameColors.disabledButtonTop, GameColors.disabledSurface],
+                    startPoint: .top, endPoint: .bottom
+                ))
+                .overlay(alignment: .top) {
+                    Capsule().fill(GameColors.highlight.opacity(isEnabled ? 0.32 : 0.15))
+                        .frame(height: 6).padding(.horizontal, 9).padding(.top, 4)
+                }
+                .overlay(GameColors.outline.opacity(pressed ? 0.12 : 0))
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
