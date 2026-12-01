@@ -1,0 +1,27 @@
+name: Submit App Store review
+
+on:
+  push:
+    branches:
+      - codex/app-store-submit-1-0-1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-review-1-0-1
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    if: github.ref == 'refs/heads/codex/app-store-submit-1-0-1'
+    runs-on: ubuntu-latest
+    environment: app-store
+    steps:
+      - uses: actions/checkout@v4
+      - name: Submit version 1.0.1 build 2
+        env:
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: python3 scripts/submit_app_store_review.py
