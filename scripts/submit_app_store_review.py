@@ -38,7 +38,13 @@ def jwt():
             file.write(key)
         result = subprocess.run(["openssl", "dgst", "-sha256", "-sign", path], input=payload.encode(), capture_output=True)
     if result.returncode:
-        raise RuntimeError("Could not sign the App Store Connect token.")
+        has_header = b"-----BEGIN PRIVATE KEY-----" in key
+        has_footer = b"-----END PRIVATE KEY-----" in key
+        has_lines = b"\n" in key
+        raise RuntimeError(
+            f"Could not sign the App Store Connect token (PEM header present: {has_header}, "
+            f"PEM footer present: {has_footer}, line breaks present: {has_lines})."
+        )
     der = result.stdout
     if len(der) < 8 or der[0] != 0x30 or der[1] != len(der) - 2 or der[2] != 2:
         raise RuntimeError("Unexpected signature format.")
