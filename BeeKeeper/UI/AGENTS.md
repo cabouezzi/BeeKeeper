@@ -40,3 +40,10 @@ Move current `*UI/` folders one feature at a time.
 - Do not add inline RGB values or use system orange for themed UI.
 - Change a shared color at its source. Do not copy its RGB values into a view.
 - Apply button shadows to one background shape. Do not draw a second button as a shadow.
+
+## Costs and timed actions
+
+- Show all resource costs and the duration before a timed action.
+- Use the same Core rules for displayed terms and game jobs.
+- Keep full cost precision. Let long costs wrap or scroll.
+- Check small screens, large text, and disabled states.

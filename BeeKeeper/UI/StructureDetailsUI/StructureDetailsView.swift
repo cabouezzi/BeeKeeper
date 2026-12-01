@@ -28,7 +28,8 @@ struct StructureDetailsView: View {
                             TimelineView(.periodic(from: .now, by: 1)) { _ in
                                 content(wide: geometry.size.width > 600 && !dynamicTypeSize.isAccessibilitySize)
                             }
-                            .padding(18)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 12)
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
@@ -70,7 +71,8 @@ struct StructureDetailsView: View {
             Spacer(minLength: 0)
             closeButton(action: universalDismiss)
         }
-        .padding(18)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
     }
 
     private var iconName: String {
@@ -216,12 +218,16 @@ struct StructureDetailsView: View {
             case .idle:
                 if hive.honeycombs.count >= 3 {
                     Text("All honeycombs built.").font(.caption)
-                } else {
-                    cost(viewModel.honeycombCost(for: hive))
+                } else if let offer = viewModel.honeycombOffer(for: hive) {
+                    cost(offer.cost)
+                    countdown("Time", time: offer.duration)
                     actionButton("Build honeycomb") { perform { try viewModel.startHoneycomb(in: hive) } }
+                } else {
+                    Text("Capacity reached").font(.caption)
+                    actionButton("Build honeycomb", enabled: false) {}
                 }
             case .building:
-                countdown("Building", time: hive.currentConstruction?.timeRemaining ?? 0)
+                countdown("Time left", time: hive.currentConstruction?.timeRemaining ?? 0)
                 actionButton("Building…", enabled: false) {}
             case .finished:
                 Text("Your honeycomb is ready!").font(.caption)
@@ -240,10 +246,16 @@ struct StructureDetailsView: View {
             Text("Incubation").bold()
             switch incubator.state {
             case .idle:
-                cost(viewModel.incubationCost)
-                actionButton("Incubate a bee") { perform { try viewModel.startIncubation(in: incubator) } }
+                if let offer = viewModel.incubationOffer {
+                    cost(offer.cost)
+                    countdown("Time", time: offer.duration)
+                    actionButton("Incubate a bee") { perform { try viewModel.startIncubation(in: incubator) } }
+                } else {
+                    Text("Capacity reached").font(.caption)
+                    actionButton("Incubate a bee", enabled: false) {}
+                }
             case .incubating:
-                countdown("Growing", time: incubator.currentIncubation?.timeRemaining ?? 0)
+                countdown("Time left", time: incubator.currentIncubation?.timeRemaining ?? 0)
                 actionButton("Incubating…", enabled: false) {}
             case .finished:
                 Text("A new bee is ready to hatch!").font(.caption)
@@ -253,23 +265,62 @@ struct StructureDetailsView: View {
     }
 
     private func cost(_ resources: Resources) -> some View {
-        HStack {
-            Text("Cost").font(.caption).foregroundStyle(GameColors.secondaryForeground)
-            Spacer()
-            if resources.isEmpty() {
-                Text("Free").font(.caption.bold())
-            } else {
-                AttributedStringView(attributedString: resources.attributedString(delimiter: "  "))
-                    .font(.caption.bold())
+        let items = StructureDetailsViewModel.costItems(resources)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Text("Cost").font(.caption).foregroundStyle(GameColors.secondaryForeground).fixedSize()
+                Spacer(minLength: 0)
+                costItems(items)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Cost").font(.caption).foregroundStyle(GameColors.secondaryForeground).fixedSize()
+                ViewThatFits(in: .horizontal) {
+                    costItems(items)
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(items) { item in costItem(item) }
+                    }
+                }
             }
         }
     }
 
+    private func costItems(_ items: [StructureDetailsViewModel.CostItem]) -> some View {
+        HStack(spacing: 6) {
+            if items.isEmpty {
+                Text("Free").font(.caption.bold())
+            } else {
+                ForEach(items) { item in costItem(item) }
+            }
+        }
+    }
+
+    private func costItem(_ item: StructureDetailsViewModel.CostItem) -> some View {
+        let amount = StructureDetailsViewModel.costAmountText(item.amount)
+        return HStack(spacing: 5) {
+            Image(item.iconName).resizable().scaledToFit()
+                .frame(width: 20, height: 20)
+                .accessibilityHidden(true)
+            Text(amount).font(.caption.bold()).monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(GameColors.normalSurface, in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(GameColors.insetOutline, lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(item.name), \(amount)")
+    }
+
     private func countdown(_ title: String, time: TimeInterval) -> some View {
-        HStack {
-            Text(title).font(.caption)
-            Spacer()
-            SmartCountdownView(timeLeft: time).font(.caption.bold()).monospacedDigit()
+        HStack(alignment: .top) {
+            Text(title).font(.caption).foregroundStyle(GameColors.secondaryForeground)
+            Spacer(minLength: 8)
+            Text(StructureDetailsViewModel.durationText(time))
+                .font(.caption.bold()).monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -360,7 +411,8 @@ struct StructureDetailsView: View {
     private func section<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10, content: content)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(13)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 10)
             .background { insetPanel(cornerRadius: 18, color: GameColors.panel) }
     }
 
@@ -461,6 +513,7 @@ private struct StructureBubbleButtonStyle: ButtonStyle {
 #Preview {
     StructureDetailsView(viewModel: StructureDetailsViewModel(
         structure: Hive(), apiaryID: UUID.init, bees: { [] },
-        honeycombCost: { _ in Resources() }, incubationCost: { Resources() }, send: { _ in }
+        honeycombCost: { _ in Resources() }, incubationCost: { Resources() },
+        honeycombDuration: { _ in 5 }, incubationDuration: { 15 }, send: { _ in }
     ))
 }

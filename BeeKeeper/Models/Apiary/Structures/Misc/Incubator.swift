@@ -55,7 +55,7 @@ class Incubator: Structure {
         name = "Incubator"
         geometry = Meshes.Structure.incubator
         eulerAngles.y = -.pi / 2
-        self.details = "A warm chamber where young bees are raised from eggs. Used to incubate new bees using pollen."
+        self.details = "A warm chamber where young bees grow. Hatch new workers for your apiary."
     }
     
     required init?(coder: NSCoder) {

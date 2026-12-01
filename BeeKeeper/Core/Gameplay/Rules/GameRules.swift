@@ -61,6 +61,10 @@ enum GameRules {
         return StructureState(id: id, kind: kind, level: 1, area: area, maximumAssignedBees: workers, contents: contents)
     }
 
+    static func incubationDuration(beeCount: Int, unlockedGeneCount: Int) -> TimeInterval {
+        15 * pow(Double(unlockedGeneCount) + 1, Double(beeCount))
+    }
+
     static func incubationCost(_ count: Int) -> ResourceState {
         switch count {
         case 0, 1: ResourceState()
