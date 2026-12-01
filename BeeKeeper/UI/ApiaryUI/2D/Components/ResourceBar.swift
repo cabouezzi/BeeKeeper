@@ -95,7 +95,7 @@ class ResourceBar: SKSpriteNode {
         var transform = CGAffineTransform(translationX: -size.width, y: -size.height / 2)
         let path = CGPath(roundedRect: CGRect(x: 0, y: 0, width: size.width, height: size.height), cornerWidth: 12, cornerHeight: 12, transform: &transform)
         capacityNode = SKShapeNode(path: path)
-        capacityNode.fillColor = UIColor(GameColors.background)
+        capacityNode.fillColor = UIColor(GameColors.background.opacity(GameColors.hudBackgroundOpacity))
         capacityNode.strokeColor = .clear
         capacityNode.zPosition = 0
         cropNode.addChild(capacityNode)

@@ -11,6 +11,7 @@ enum GameColors {
     static let foregroundOnDark = Color.white
     static let disabledForeground = ink.opacity(0.65)
     static let background = maple
+    static let hudBackgroundOpacity: Double = 0.8
     static let panel = maple.opacity(0.8)
     static let normalSurface = maple.opacity(0.8)
     static let focusedSurface = amber

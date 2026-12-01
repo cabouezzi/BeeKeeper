@@ -3,6 +3,19 @@ import XCTest
 
 final class BeeKeeperTests: XCTestCase {
     @MainActor
+    func testApiaryNameplateFitsAfterRenaming() {
+        let sign = ApiaryNameplate()
+        sign.configure(name: "Clover", maxWidth: 200, height: 42)
+        let shortWidth = sign.calculateAccumulatedFrame().width
+        sign.configure(name: String(repeating: "Wildflower ", count: 12), maxWidth: 200, height: 42)
+        let longWidth = sign.calculateAccumulatedFrame().width
+        XCTAssertGreaterThan(longWidth, shortWidth)
+        XCTAssertLessThanOrEqual(longWidth, 202)
+        sign.configure(name: "Clover", maxWidth: 200, height: 42)
+        XCTAssertEqual(sign.calculateAccumulatedFrame().width, shortWidth, accuracy: 1)
+    }
+
+    @MainActor
     func testHUDButtonsRemainTappableAfterSetup() throws {
         let overlay = ApiaryOverlay(size: .zero)
         let buttons = [overlay.shopButton, overlay.evolutionButton, overlay.settingsButton, overlay.beesButton]

@@ -12,7 +12,7 @@ import SwiftUI
 
 class ApiaryOverlay: SKScene {
     let resources = ResourceDisplayHud()
-    let nameNode = SKTextNode(text: GameManager.shared.account.name, texture: .wood)
+    private let nameplate = ApiaryNameplate()
     
     let achievementsButton = SKButton(texture: SKTexture.achievements)
     let tasksButton = SKButton(texture: SKTexture.tasks)
@@ -26,7 +26,6 @@ class ApiaryOverlay: SKScene {
     private var buttonsCache: Set<SKNode> = []
     private weak var currentHud: SKNode?
     private let sharedHud = SKNode()
-    private var nameDecoration: [SKNode] = []
     
     // For syncing the apiary name
     private var cancellables = Set<AnyCancellable>()
@@ -65,9 +64,7 @@ class ApiaryOverlay: SKScene {
     
     func setup() {
         guard size.width > 0, size.height > 0 else { return }
-        for node in nameDecoration { node.removeFromParent() }
-        nameDecoration.removeAll()
-        nameNode.removeFromParent()
+        nameplate.removeFromParent()
         sharedHud.removeFromParent()
         sharedHud.removeAllChildren()
         resources.removeFromParent()
@@ -85,8 +82,8 @@ class ApiaryOverlay: SKScene {
         let leftButtons = [achievementsButton, tasksButton, mapButton]
         for button in [tasksButton, mapButton, settingsButton] {
             button.colorBlendFactor = 0
-            button.shader = Self.utilityPaletteShader
-            button.alpha = 0.8
+            button.shader = button === settingsButton ? Self.settingsPaletteShader : Self.utilityPaletteShader
+            button.alpha = 1
         }
         
         // Bee list
@@ -118,60 +115,17 @@ class ApiaryOverlay: SKScene {
         evolutionButton.position.y = margin + shopButtonSize / 2
         sharedHud.addChild(evolutionButton)
         
-        // Name
-        nameNode.size = CGSize(width: min(size.width * 0.3, 260), height: buttonSize)
-        nameNode.fontName = "ArialRoundedMTBold"
-        
-        let maskPath = CGPath(
-            roundedRect: CGRect(
-                x: nameNode.position.x - nameNode.size.width / 2,
-                y: nameNode.position.y - nameNode.size.height / 2,
-                width: nameNode.size.width,
-                height: nameNode.size.height
-            ),
-            cornerWidth: 10,
-            cornerHeight: 10,
-            transform: nil
-        )
-        let maskNode = SKShapeNode(path: maskPath)
-        maskNode.fillColor = .white
-        maskNode.strokeColor = .clear
-        maskNode.position = .zero
+        let headerTop = resources.calculateAccumulatedFrame().maxY
+        nameplate.position = CGPoint(x: margin, y: headerTop)
+        updateNameplate()
+        addChild(nameplate)
 
-        let cropNode = SKCropNode()
-        cropNode.maskNode = maskNode
-        cropNode.addChild(nameNode)
-        cropNode.position = CGPoint(x: spacing + nameNode.size.width / 2, y: resources.calculateAccumulatedFrame().maxY - nameNode.size.height / 2)
-
-        nameNode.fontColor = UIColor(GameColors.foreground)
-
-        let border = SKShapeNode(path: maskPath)
-        border.fillColor = .clear
-        border.strokeColor = UIColor(GameColors.insetOutline)
-        border.lineWidth = 1.5
-        border.position = cropNode.position
-        border.zPosition = cropNode.zPosition + 1
-
-        let shadow = SKShapeNode(path: maskPath)
-        shadow.fillColor = UIColor(GameColors.panelShadow)
-        shadow.position = cropNode.position
-        shadow.position.x += 3
-        shadow.position.y -= 5
-        shadow.zPosition = cropNode.zPosition - 1
-        shadow.strokeColor = .clear
-
-        // 4. Add to scene
-        addChild(cropNode)
-        addChild(shadow)
-        addChild(border)
-        nameDecoration = [cropNode, shadow, border]
-        
 #if DEBUG
         for (index, button) in leftButtons.enumerated() {
             button.anchorPoint = CGPoint(x: 0.5, y: 0.5)
             button.size = CGSize(width: buttonSize, height: buttonSize)
             button.position.x = leftColumn
-            button.position.y = cropNode.calculateAccumulatedFrame().minY - spacing - buttonSize / 2 - CGFloat(index) * (buttonSize + spacing)
+            button.position.y = headerTop - buttonSize - spacing - buttonSize / 2 - CGFloat(index) * (buttonSize + spacing)
             sharedHud.addChild(button)
         }
 #endif
@@ -179,7 +133,10 @@ class ApiaryOverlay: SKScene {
         addChild(sharedHud)
     }
     
-    private static let utilityPaletteShader: SKShader = {
+    private static let utilityPaletteShader = makeUtilityPaletteShader(backgroundSourceAlpha: 1)
+    private static let settingsPaletteShader = makeUtilityPaletteShader(backgroundSourceAlpha: 0.7)
+
+    private static func makeUtilityPaletteShader(backgroundSourceAlpha: Float) -> SKShader {
         func components(_ color: UIColor) -> (Float, Float, Float) {
             var red: CGFloat = 0
             var green: CGFloat = 0
@@ -192,12 +149,17 @@ class ApiaryOverlay: SKScene {
         let maple = components(UIColor(GameColors.background))
         let source = """
         void main() {
+            vec4 texel = texture2D(u_texture, v_tex_coord);
             vec4 original = SKDefaultShading();
-            float luminance = original.a > 0.0 ? original.r / original.a : 0.0;
-            float shade = smoothstep(0.35, 0.80, luminance);
+            float luminance = texel.a > 0.0 ? texel.r / texel.a : 0.0;
+            float shade = smoothstep(0.48, 0.75, luminance);
+            float plate = smoothstep(0.65, 0.72, luminance);
+            float coverage = mix(texel.a, min(1.0, texel.a / sourceAlpha), plate);
+            float fade = texel.a > 0.0 ? original.a / texel.a : 0.0;
+            float alpha = coverage * mix(1.0, plateOpacity, plate) * fade;
             vec3 ink = vec3(inkR, inkG, inkB);
             vec3 maple = vec3(mapleR, mapleG, mapleB);
-            gl_FragColor = vec4(mix(ink, maple, shade) * original.a, original.a);
+            gl_FragColor = vec4(mix(ink, maple, shade) * alpha, alpha);
         }
         """
         return SKShader(source: source, uniforms: [
@@ -206,9 +168,11 @@ class ApiaryOverlay: SKScene {
             SKUniform(name: "inkB", float: ink.2),
             SKUniform(name: "mapleR", float: maple.0),
             SKUniform(name: "mapleG", float: maple.1),
-            SKUniform(name: "mapleB", float: maple.2)
+            SKUniform(name: "mapleB", float: maple.2),
+            SKUniform(name: "sourceAlpha", float: backgroundSourceAlpha),
+            SKUniform(name: "plateOpacity", float: Float(GameColors.hudBackgroundOpacity))
         ])
-    }()
+    }
 
     func setButtons (title: String? = nil, _ buttons: SKButton...) {
         setButtons(title: title, buttons)
@@ -285,7 +249,12 @@ class ApiaryOverlay: SKScene {
 
 // TODO: Reactive programming one day
 extension ApiaryOverlay {
+    private func updateNameplate() {
+        let height = min(size.height / 7, size.width / 12) * 0.85
+        nameplate.configure(name: GameManager.shared.account.name, maxWidth: min(size.width * 0.36, 280), height: height)
+    }
+
     @objc private func handlenameChange(_ notification: Notification) {
-        nameNode.text = GameManager.shared.account.name
+        updateNameplate()
     }
 }
