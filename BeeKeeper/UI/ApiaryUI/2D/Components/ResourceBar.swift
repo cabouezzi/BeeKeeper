@@ -102,8 +102,8 @@ class ResourceBar: SKSpriteNode {
         
         outlineNode = SKShapeNode(path: path)
         outlineNode.fillColor = .clear
-        outlineNode.strokeColor = UIColor(GameColors.outline)
-        outlineNode.lineWidth = 3
+        outlineNode.strokeColor = UIColor(GameColors.insetOutline)
+        outlineNode.lineWidth = 1.5
         outlineNode.zPosition = 2
         addChild(outlineNode)
         

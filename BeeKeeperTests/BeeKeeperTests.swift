@@ -11,9 +11,20 @@ final class BeeKeeperTests: XCTestCase {
             button.onTap { activated.append(index) }
         }
 
-        for size in [CGSize(width: 667, height: 375), CGSize(width: 874, height: 402)] {
+        for size in [CGSize(width: 568, height: 320), CGSize(width: 667, height: 375), CGSize(width: 874, height: 402)] {
             overlay.size = size
             overlay.setup()
+            let left = [overlay.achievementsButton, overlay.tasksButton, overlay.mapButton, overlay.shopButton]
+            let right = [overlay.beesButton, overlay.settingsButton, overlay.evolutionButton]
+            for column in [left, right] {
+                let visible = column.filter { $0.parent != nil }
+                for (upper, lower) in zip(visible, visible.dropFirst()) {
+                    XCTAssertEqual(upper.frame.midX, lower.frame.midX, accuracy: 1)
+                    XCTAssertGreaterThanOrEqual(upper.frame.minY - lower.frame.maxY, 4)
+                }
+            }
+            XCTAssertEqual(overlay.shopButton.frame.minY, overlay.evolutionButton.frame.minY, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(overlay.resources.calculateAccumulatedFrame().minY - overlay.beesButton.frame.maxY, 4)
             activated.removeAll()
             for button in buttons {
                 let center = button.convert(CGPoint.zero, to: overlay)
