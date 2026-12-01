@@ -3,6 +3,35 @@ import XCTest
 
 final class BeeKeeperTests: XCTestCase {
     @MainActor
+    func testShopCategoriesKeepCatalogIdentityAndSelectTheDisplayedItem() {
+        let catalog = [
+            ShopItem(cost: Resources(honey: 10), product: { Hive() }),
+            ShopItem(cost: Resources(honey: 20), product: { Daisy() }),
+            ShopItem(cost: Resources(honey: 30), product: { Incubator() }),
+            ShopItem(cost: Resources(honey: 40, pollen: 5, beeBread: 2), product: { Rose() })
+        ]
+        var resources = Resources(honey: 40, pollen: 5, beeBread: 1)
+        var selectedItems: [ShopItem] = []
+        let model = ShopViewModel(items: catalog, availableResources: { resources }, onSelectItem: { selectedItems.append($0) })
+
+        XCTAssertEqual(model.items(in: .all).map { $0.offset }, [0, 1, 2, 3])
+        XCTAssertEqual(model.items(in: .structures).map { $0.offset }, [0, 2])
+        let flowers = model.items(in: .flowers)
+        XCTAssertEqual(flowers.map { $0.offset }, [1, 3])
+        guard flowers.count == 2 else { return }
+        let rose = flowers[1].element
+        XCTAssertTrue(rose.newProduct() is Rose)
+        XCTAssertFalse(model.selectItem(rose))
+        XCTAssertTrue(selectedItems.isEmpty)
+
+        resources.beeBread = 2
+        XCTAssertTrue(model.selectItem(rose))
+        XCTAssertEqual(selectedItems.count, 1)
+        XCTAssertTrue(selectedItems.first?.newProduct() is Rose)
+        XCTAssertEqual(selectedItems.first?.cost, Resources(honey: 40, pollen: 5, beeBread: 2))
+    }
+
+    @MainActor
     func testShopRejectsSelectionWhenAnyResourceIsInsufficient() {
         let item = ShopItem(cost: Resources(honey: 100, pollen: 50), product: { Hive() })
         var selectedItems: [ShopItem] = []

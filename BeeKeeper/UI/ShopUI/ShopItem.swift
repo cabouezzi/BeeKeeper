@@ -7,7 +7,14 @@
 
 import Foundation
 
+enum ShopCategory: String, CaseIterable {
+    case all = "All"
+    case structures = "Structures"
+    case flowers = "Flowers"
+}
+
 struct ShopItem {
+    let category: ShopCategory
     let name: String
     let description: String
     let cost: Resources
@@ -30,6 +37,7 @@ struct ShopItem {
     
     init(cost: Resources, product: @escaping () -> Structure) {
         let test = product()
+        self.category = test is Flower ? .flowers : .structures
         self.name = test.name ?? "None"
         self.description = test.details
         self.cost = cost

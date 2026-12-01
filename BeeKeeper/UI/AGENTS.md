@@ -52,9 +52,11 @@ Move current `*UI/` folders one feature at a time.
 
 - Reuse shared panel styles. Choose a modal, bounded panel, or bottom drawer for the feature.
 - Keep bee actions visible outside the list and stats scroll areas.
-- Show the shop as a bottom drawer with horizontal product cards. Keep each price and Buy button visible.
+- Give the shop its own full-width bottom shelf. Do not use the information panel shell.
+- Put category tabs above the shelf and product cards in one horizontal row.
+- Use each card's price strip as its purchase button. Keep all costs visible.
 - Animate the keeper above the shop. Use a fade when Reduce Motion is on.
-- Reuse the shared wood, inset, close, and button views for custom panels.
+- Reuse the shared wood, inset, close, and button views for information panels.
 - Use `GameResourceCost` for cost values and icons.
 - Keep long lists separate from the selected item's details.
 - Refresh shop availability while the panel is open. Check resources again before selection.
