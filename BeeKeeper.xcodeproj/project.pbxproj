@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C010A5B92AC246AFB48BBD04 /* GamePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A5B92AC246AFB48BBD05 /* GamePanel.swift */; };
 		C010A5B92AC246AFB48BBD02 /* GameColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A5B92AC246AFB48BBD01 /* GameColors.swift */; };
 		1405AC1B2B145310003B0079 /* ModelBase.scn in Resources */ = {isa = PBXBuildFile; fileRef = 1405AC1A2B145310003B0079 /* ModelBase.scn */; };
 		1405AC2B2B15895A003B0079 /* GeneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1405AC2A2B15895A003B0079 /* GeneTests.swift */; };
@@ -200,6 +201,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C010A5B92AC246AFB48BBD05 /* GamePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamePanel.swift; sourceTree = "<group>"; };
 		C010A5B92AC246AFB48BBD01 /* GameColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameColors.swift; sourceTree = "<group>"; };
 		1405AC1A2B145310003B0079 /* ModelBase.scn */ = {isa = PBXFileReference; lastKnownFileType = file.bplist; path = ModelBase.scn; sourceTree = "<group>"; };
 		1405AC2A2B15895A003B0079 /* GeneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneTests.swift; sourceTree = "<group>"; };
@@ -405,6 +407,7 @@
 			isa = PBXGroup;
 			children = (
 				C010A5B92AC246AFB48BBD01 /* GameColors.swift */,
+				C010A5B92AC246AFB48BBD05 /* GamePanel.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -1232,6 +1235,7 @@
 				14835A0B2AB01091006D0290 /* Flower.swift in Sources */,
 				14B17EB62E00AAFC008F899D /* StructureDetailsView.swift in Sources */,
 				C010A5B92AC246AFB48BBD02 /* GameColors.swift in Sources */,
+				C010A5B92AC246AFB48BBD04 /* GamePanel.swift in Sources */,
 				14835A132AB01091006D0290 /* Hive.swift in Sources */,
 				14B17EC82E0362B2008F899D /* FontMatchedLabelStyle.swift in Sources */,
 				146CA1DF2E04DF900025925F /* BindDimension.swift in Sources */,

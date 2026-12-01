@@ -13,29 +13,30 @@ struct StructureDetailsView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                backdrop(action: universalDismiss)
-                VStack(spacing: 0) {
-                    if !dynamicTypeSize.isAccessibilitySize {
-                        header
-                        Rectangle().fill(GameColors.separator).frame(height: 1)
-                    }
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            if dynamicTypeSize.isAccessibilitySize {
-                                header
-                                Rectangle().fill(GameColors.separator).frame(height: 1)
-                            }
-                            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                                content(wide: geometry.size.width > 600 && !dynamicTypeSize.isAccessibilitySize)
-                            }
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 12)
+                GameBackdrop(action: universalDismiss)
+                GamePanel(cornerRadius: 24) {
+                    VStack(spacing: 0) {
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            header
+                            Rectangle().fill(GameColors.separator).frame(height: 1)
                         }
+                        ScrollView {
+                            VStack(spacing: 0) {
+                                if dynamicTypeSize.isAccessibilitySize {
+                                    header
+                                    Rectangle().fill(GameColors.separator).frame(height: 1)
+                                }
+                                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                                    content(wide: geometry.size.width > 600 && !dynamicTypeSize.isAccessibilitySize)
+                                }
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 12)
+                            }
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
                     }
-                    .scrollBounceBehavior(.basedOnSize)
                 }
                 .frame(maxWidth: 640, maxHeight: min(450, max(180, geometry.size.height - 32)))
-                .background { woodPanel(cornerRadius: 24) }
                 .padding(.horizontal, 20)
                 .accessibilityIdentifier("structureInfoCard")
 
@@ -58,7 +59,7 @@ struct StructureDetailsView: View {
                 .resizable().scaledToFit()
                 .frame(width: 44, height: 44)
                 .padding(9)
-                .background { insetPanel(cornerRadius: 16, color: GameColors.focusedSurface.opacity(0.85)) }
+                .background { GameInsetPanel(cornerRadius: 16, color: GameColors.focusedSurface.opacity(0.85)) }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(viewModel.structure.name ?? "Structure")
@@ -69,7 +70,7 @@ struct StructureDetailsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            closeButton(action: universalDismiss)
+            GameCloseButton(action: universalDismiss)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
@@ -165,7 +166,7 @@ struct StructureDetailsView: View {
             Text(name).font(.caption2.bold()).lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: 64)
-        .background { insetPanel(cornerRadius: 14, color: filled ? GameColors.focusedSurface.opacity(0.8) : GameColors.normalSurface) }
+        .background { GameInsetPanel(cornerRadius: 14, color: filled ? GameColors.focusedSurface.opacity(0.8) : GameColors.normalSurface) }
     }
 
     private func storage(_ container: Container) -> some View {
@@ -221,17 +222,17 @@ struct StructureDetailsView: View {
                 } else if let offer = viewModel.honeycombOffer(for: hive) {
                     cost(offer.cost)
                     countdown("Time", time: offer.duration)
-                    actionButton("Build honeycomb") { perform { try viewModel.startHoneycomb(in: hive) } }
+                    GameActionButton("Build honeycomb") { perform { try viewModel.startHoneycomb(in: hive) } }
                 } else {
                     Text("Capacity reached").font(.caption)
-                    actionButton("Build honeycomb", enabled: false) {}
+                    GameActionButton("Build honeycomb", enabled: false) {}
                 }
             case .building:
                 countdown("Time left", time: hive.currentConstruction?.timeRemaining ?? 0)
-                actionButton("Building…", enabled: false) {}
+                GameActionButton("Building…", enabled: false) {}
             case .finished:
                 Text("Your honeycomb is ready!").font(.caption)
-                actionButton("Finish honeycomb") {
+                GameActionButton("Finish honeycomb") {
                     perform {
                         try viewModel.claimHoneycomb(in: hive)
                         universalDismiss()
@@ -249,68 +250,23 @@ struct StructureDetailsView: View {
                 if let offer = viewModel.incubationOffer {
                     cost(offer.cost)
                     countdown("Time", time: offer.duration)
-                    actionButton("Incubate a bee") { perform { try viewModel.startIncubation(in: incubator) } }
+                    GameActionButton("Incubate a bee") { perform { try viewModel.startIncubation(in: incubator) } }
                 } else {
                     Text("Capacity reached").font(.caption)
-                    actionButton("Incubate a bee", enabled: false) {}
+                    GameActionButton("Incubate a bee", enabled: false) {}
                 }
             case .incubating:
                 countdown("Time left", time: incubator.currentIncubation?.timeRemaining ?? 0)
-                actionButton("Incubating…", enabled: false) {}
+                GameActionButton("Incubating…", enabled: false) {}
             case .finished:
                 Text("A new bee is ready to hatch!").font(.caption)
-                actionButton("Hatch bee") { showNamingScreen = true }
+                GameActionButton("Hatch bee") { showNamingScreen = true }
             }
         }
     }
 
     private func cost(_ resources: Resources) -> some View {
-        let items = StructureDetailsViewModel.costItems(resources)
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                Text("Cost").font(.caption).foregroundStyle(GameColors.secondaryForeground).fixedSize()
-                Spacer(minLength: 0)
-                costItems(items)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Cost").font(.caption).foregroundStyle(GameColors.secondaryForeground).fixedSize()
-                ViewThatFits(in: .horizontal) {
-                    costItems(items)
-                        .fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(items) { item in costItem(item) }
-                    }
-                }
-            }
-        }
-    }
-
-    private func costItems(_ items: [StructureDetailsViewModel.CostItem]) -> some View {
-        HStack(spacing: 6) {
-            if items.isEmpty {
-                Text("Free").font(.caption.bold())
-            } else {
-                ForEach(items) { item in costItem(item) }
-            }
-        }
-    }
-
-    private func costItem(_ item: StructureDetailsViewModel.CostItem) -> some View {
-        let amount = StructureDetailsViewModel.costAmountText(item.amount)
-        return HStack(spacing: 5) {
-            Image(item.iconName).resizable().scaledToFit()
-                .frame(width: 20, height: 20)
-                .accessibilityHidden(true)
-            Text(amount).font(.caption.bold()).monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        .background(GameColors.normalSurface, in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(GameColors.insetOutline, lineWidth: 1))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(item.name), \(amount)")
+        GameResourceCost(resources: resources)
     }
 
     private func countdown(_ title: String, time: TimeInterval) -> some View {
@@ -326,12 +282,12 @@ struct StructureDetailsView: View {
 
     private func beePicker(maxHeight: CGFloat) -> some View {
         ZStack {
-            backdrop { showBeeList = false }
+            GameBackdrop { showBeeList = false }
             VStack(spacing: 14) {
                 HStack {
                     Text("Choose a worker").font(.headline)
                     Spacer()
-                    closeButton { showBeeList = false }
+                    GameCloseButton { showBeeList = false }
                 }
                 if viewModel.bees.isEmpty {
                     Text("No bees yet. Hatch a bee in the incubator first.")
@@ -352,14 +308,14 @@ struct StructureDetailsView: View {
                                         if selectedBee?.id == bee.id { Image(systemName: "checkmark.circle.fill") }
                                     }
                                     .padding(10)
-                                    .background { insetPanel(cornerRadius: 12, color: selectedBee?.id == bee.id ? GameColors.focusedSurface : GameColors.normalSurface) }
+                                    .background { GameInsetPanel(cornerRadius: 12, color: selectedBee?.id == bee.id ? GameColors.focusedSurface : GameColors.normalSurface) }
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
-                    actionButton("Assign bee", enabled: selectedBee != nil) {
+                    GameActionButton("Assign bee", enabled: selectedBee != nil) {
                         guard let selectedBee else { return }
                         perform {
                             try viewModel.assign(selectedBee)
@@ -370,26 +326,26 @@ struct StructureDetailsView: View {
             }
             .padding(18)
             .frame(maxWidth: 350, maxHeight: max(180, min(360, maxHeight)))
-            .background { woodPanel(cornerRadius: 22) }
+            .background { GameWoodPanel(cornerRadius: 22) }
             .padding(20)
         }
     }
 
     private func namingCard(maxHeight: CGFloat) -> some View {
         ZStack {
-            backdrop { showNamingScreen = false }
+            GameBackdrop { showNamingScreen = false }
             ScrollView {
                 VStack(spacing: 16) {
                     HStack {
                         Text("Meet your new bee!").font(.headline)
                         Spacer()
-                        closeButton { showNamingScreen = false }
+                        GameCloseButton { showNamingScreen = false }
                     }
                     TextField("Name your new bee", text: $newBeeName)
                         .textFieldStyle(.plain)
                         .padding(12)
-                        .background { insetPanel(cornerRadius: 12, color: GameColors.background) }
-                    actionButton("Welcome to the apiary") {
+                        .background { GameInsetPanel(cornerRadius: 12, color: GameColors.background) }
+                    GameActionButton("Welcome to the apiary") {
                         guard let incubator = viewModel.structure as? Incubator else { return }
                         perform {
                             try viewModel.hatchBee(in: incubator, name: newBeeName)
@@ -403,7 +359,7 @@ struct StructureDetailsView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .frame(maxWidth: 380, maxHeight: max(0, min(dynamicTypeSize.isAccessibilitySize ? 450 : 260, maxHeight)))
-            .background { woodPanel(cornerRadius: 22) }
+            .background { GameWoodPanel(cornerRadius: 22) }
             .padding(20)
         }
     }
@@ -413,100 +369,11 @@ struct StructureDetailsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 13)
             .padding(.vertical, 10)
-            .background { insetPanel(cornerRadius: 18, color: GameColors.panel) }
-    }
-
-    private func woodPanel(cornerRadius: CGFloat) -> some View {
-        GeometryReader { geometry in
-            Image(.backgroundWood)
-                .resizable().scaledToFill()
-                .frame(width: geometry.size.width, height: geometry.size.height)
-                .overlay(GameColors.background.opacity(0.3))
-        }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-        .compositingGroup()
-        .shadow(color: GameColors.panelShadow, radius: 6, y: 4)
-        .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(GameColors.outline, lineWidth: 3))
-    }
-
-    private func insetPanel(cornerRadius: CGFloat, color: Color) -> some View {
-        RoundedRectangle(cornerRadius: cornerRadius)
-            .fill(color.gradient)
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius - 2)
-                    .strokeBorder(GameColors.highlight.opacity(0.25), lineWidth: 2)
-                    .padding(3)
-            }
-            .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(GameColors.insetOutline, lineWidth: 2))
-    }
-
-    private func actionButton(_ title: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.system(.subheadline, design: .rounded, weight: .bold))
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(StructureBubbleButtonStyle())
-        .disabled(!enabled)
-    }
-
-    private func closeButton(action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: "xmark").font(.system(size: 15, weight: .heavy))
-                .frame(width: 44)
-        }
-        .buttonStyle(StructureBubbleButtonStyle(horizontalPadding: 0))
-        .accessibilityLabel("Close")
-    }
-
-    private func backdrop(action: @escaping () -> Void) -> some View {
-        GameColors.backdrop
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture(perform: action)
-            .accessibilityHidden(true)
+            .background { GameInsetPanel(cornerRadius: 18, color: GameColors.panel) }
     }
 
     private func perform(_ action: () throws -> Void) {
         do { try action() } catch { ErrorReporter.show(error) }
-    }
-}
-
-private struct StructureBubbleButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var horizontalPadding: CGFloat = 12
-
-    func makeBody(configuration: Configuration) -> some View {
-        let pressed = configuration.isPressed && isEnabled
-        configuration.label
-            .foregroundStyle(isEnabled ? GameColors.foreground : GameColors.disabledForeground)
-            .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, 8)
-            .frame(minHeight: 44)
-            .background {
-                Capsule()
-                    .fill(LinearGradient(
-                        colors: isEnabled
-                            ? [GameColors.primaryButtonTop, GameColors.primaryButtonBottom]
-                            : [GameColors.disabledButtonTop, GameColors.disabledSurface],
-                        startPoint: .top, endPoint: .bottom
-                    ))
-                    .compositingGroup()
-                    .shadow(
-                        color: (isEnabled ? GameColors.primaryButtonShadow : GameColors.disabledButtonShadow).opacity(0.45),
-                        radius: pressed ? 1 : 3, y: pressed ? 1 : 3
-                    )
-                    .overlay(alignment: .top) {
-                        Capsule().fill(GameColors.highlight.opacity(isEnabled ? 0.35 : 0.15))
-                            .frame(height: 12)
-                            .padding(.horizontal, 9)
-                            .padding(.top, 5)
-                    }
-                    .overlay(Capsule().strokeBorder(GameColors.outline, lineWidth: 2.5))
-            }
-            .offset(y: pressed ? 2 : 0)
-            .padding(.bottom, 4)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

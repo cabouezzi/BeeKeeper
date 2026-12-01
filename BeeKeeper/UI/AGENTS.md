@@ -47,3 +47,11 @@ Move current `*UI/` folders one feature at a time.
 - Use the same Core rules for displayed terms and game jobs.
 - Keep full cost precision. Let long costs wrap or scroll.
 - Check small screens, large text, and disabled states.
+
+## Shared panels
+
+- Use `GameModal` for the bee list, settings, and shop. Supply each feature's content layout.
+- Reuse the shared wood, inset, close, and button views for custom panels.
+- Use `GameResourceCost` for cost values and icons.
+- Keep long lists separate from the selected item's details.
+- Refresh shop availability while the panel is open. Check resources again before selection.

@@ -1,180 +1,152 @@
-//
-//  ShopView2.swift
-//  BeeKeeper
-//
-//  Created by Chaniel Abou-Ezzi on 6/20/25.
-//
-
 import SwiftUI
 import SceneKit
 
 struct ShopView: View {
-    @Environment(\.universalDismiss) var universalDismiss
+    @Environment(\.universalDismiss) private var universalDismiss
     @Environment(\.playPopSound) private var playPopSound
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let viewModel: ShopViewModel
-    @State private var flippedIndex: Int? = nil
+    @State private var selectedIndex = 0
+    @State private var previewScenes: [Int: SCNScene] = [:]
 
     var body: some View {
-        GeometryReader { geometry in
-            VStack {
-                Spacer()
-                
-                let height = geometry.size.height
-                VStack {
-                    HStack {
-                        Text("Shop")
-                            .font(.body)
-                            .bold()
-                        
-                        Spacer()
-                        Button(action: universalDismiss) {
-                            Image(.closeButton)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 30, height: 30)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-                    .background(Color.black.opacity(0.2))
-                    
-                    ScrollView(.horizontal) {
-                        ItemCellList(height)
-                    }
-                    .scrollIndicators(.hidden)
-                    .frame(maxWidth: .infinity)
+        GameModal(title: "Shop", subtitle: "Choose a structure for your apiary.", icon: Image("hive"), dismiss: universalDismiss) { width in
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                if viewModel.items.isEmpty {
+                    Text("No structures available.")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(18)
+                } else {
+                    let wide = width > 600 && !dynamicTypeSize.isAccessibilitySize
+                    content(wide: wide)
+                        .padding(wide ? 10 : 18)
                 }
-                .frame(height: min(height, 400))
-                .background(
-                    Image(.backgroundWood)
-                        .resizable(resizingMode: .stretch)
-                        .ignoresSafeArea()
-                )
             }
-            .foregroundStyle(Color.white)
-            .background(
-                Color.black
-                    .opacity(0.5)
-                    .onTapGesture(perform: universalDismiss)
-                    .ignoresSafeArea()
-            )
+        }
+        .accessibilityIdentifier("shopPanel")
+        .onAppear { preparePreview(at: selectedIndex) }
+        .onChange(of: viewModel.items.count) { _, count in
+            if selectedIndex >= count { selectedIndex = max(0, count - 1) }
+            previewScenes.removeAll()
+            preparePreview(at: selectedIndex)
         }
     }
 
-    func getScene(_ item: ShopItem) -> SCNScene {
-        let scene = SCNScene(named: "ModelBase.scn")!
+    private func content(wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: wide ? 8 : 14) {
+            horizontalItemList
+            if viewModel.items.indices.contains(selectedIndex) {
+                itemDetails(viewModel.items[selectedIndex], wide: wide)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        }
+    }
+
+    private var horizontalItemList: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(Array(viewModel.items.enumerated()), id: \.offset) { index, item in
+                    itemButton(index, item: item)
+                }
+            }
+        }
+        .scrollIndicators(.visible)
+    }
+
+    private func itemButton(_ index: Int, item: ShopItem) -> some View {
+        Button {
+            selectedIndex = index
+            preparePreview(at: index)
+            playPopSound()
+        } label: {
+            HStack {
+                Text(item.name).bold()
+                Spacer(minLength: 4)
+                if selectedIndex == index {
+                    Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal, 10)
+            .background { GameInsetPanel(cornerRadius: 12, color: selectedIndex == index ? GameColors.focusedSurface : GameColors.normalSurface) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("shopItem-\(index)")
+        .accessibilityAddTraits(selectedIndex == index ? .isSelected : [])
+    }
+
+    private func itemDetails(_ item: ShopItem, wide: Bool) -> some View {
+        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                          : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+        return layout {
+            if let scene = previewScenes[selectedIndex] {
+                ShopPreview(scene: scene)
+                    .frame(width: wide ? 150 : nil, height: wide ? 130 : 155)
+                    .frame(maxWidth: wide ? nil : .infinity)
+                    .background { GameInsetPanel(cornerRadius: 14, color: GameColors.normalSurface) }
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .accessibilityLabel("\(item.name) preview")
+            }
+            VStack(alignment: .leading, spacing: wide ? 5 : 10) {
+                Text(item.name).font(.headline)
+                Text(item.description)
+                    .font(.caption).fixedSize(horizontal: false, vertical: true)
+                GameResourceCost(resources: item.cost)
+                if !viewModel.canSelect(item) {
+                    Text("Not enough resources")
+                        .font(.caption).foregroundStyle(GameColors.secondaryForeground)
+                }
+                GameActionButton("Buy", enabled: viewModel.canSelect(item)) {
+                    if viewModel.selectItem(item) { universalDismiss() }
+                }
+                .accessibilityIdentifier("shopPurchaseButton")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(wide ? 10 : 13)
+        .background { GameInsetPanel() }
+    }
+
+    private func preparePreview(at index: Int) {
+        guard viewModel.items.indices.contains(index), previewScenes[index] == nil,
+              let scene = SCNScene(named: "ModelBase.scn") else { return }
         scene.background.contents = UIColor.clear
         scene.rootNode.childNode(withName: "BeeReference", recursively: true)?.isHidden = true
-
-        let model = item.newProduct()
+        let model = viewModel.items[index].newProduct()
         let height = Float((model.boundingBox.max - model.boundingBox.min).y)
+        guard height > 0 else { return }
         let scale = min(6 / height, min(4 / Float(model.area.width), 4 / Float(model.area.height)))
         model.scale *= scale
         model.position = .zero
-
         scene.rootNode.addChildNode(model)
-        return scene
+        previewScenes[index] = scene
     }
-    
-    @ViewBuilder
-    private func ItemCellList(_ height: CGFloat) -> some View {
-        HStack(alignment: .center) {
-            ForEach(Array(viewModel.items.enumerated()), id: \.offset) { index, item in
-                let binded = Binding(get: {
-                    flippedIndex == index
-                }, set: { newValue in
-                    flippedIndex = newValue ? index : nil
-                })
-                
-                FlipView(isFlipped: binded, duration: 0.3, perspective: 0.3) {
-                    playPopSound()
-                } front: {
-                    ItemCellFront(item)
-                        .if(!viewModel.canSelect(item)) { view in
-                            view
-                                .overlay {
-                                    Color.black.opacity(0.3)
-                                        .disabled(true)
-                                }
-                        }
-                        .cornerRadius(10)
-                        .padding()
-                } back: {
-                    ItemCellBack(item)
-                        .if(!viewModel.canSelect(item)) { view in
-                            view
-                                .overlay {
-                                    Color.black.opacity(0.3)
-                                        .disabled(true)
-                                }
-                        }
-                        .cornerRadius(10)
-                        .padding()
-                }
-                .frame(width: min(height * 0.75, 300))
-                .shadow(color: .black.opacity(0.3), radius: 5)
-                
-            }
-        }
-        .frame(maxWidth: .infinity)
+}
+
+private struct ShopPreview: UIViewRepresentable {
+    let scene: SCNScene
+
+    func makeUIView(context: Context) -> SCNView {
+        let view = SCNView()
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        view.autoenablesDefaultLighting = true
+        view.isPlaying = false
+        view.rendersContinuously = false
+        view.scene = scene
+        return view
     }
-    
-    @ViewBuilder
-    private func ItemCellFront(_ item: ShopItem) -> some View {
-        VStack(alignment: .leading) {
-            Text(item.name)
-                .font(.title3)
-                .bold()
-            
-            Color.black
-                .opacity(0.1)
-                .cornerRadius(10)
-            
-            AttributedStringView(attributedString: item.cost.attributedString())
-                .font(.caption)
-                .bubbleStyle(color: .black.opacity(0.1))
-                .minimumScaleFactor(0.1)
+
+    func updateUIView(_ view: SCNView, context: Context) {
+        if view.scene !== scene {
+            view.scene = scene
         }
-        .padding()
-        .foregroundStyle(Color.white)
-        .background(
-            Image(.backgroundWood)
-                .resizable(resizingMode: .stretch)
-                .overlay(Color.white.opacity(0.1))
-        )
-    }
-    
-    @ViewBuilder
-    private func ItemCellBack(_ item: ShopItem) -> some View {
-        VStack(alignment: .leading) {
-            Text(item.description)
-                .font(.caption)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .bubbleStyle(color: .black.opacity(0.1))
-            
-            Button("Buy") {
-                if viewModel.canSelect(item) {
-                    viewModel.selectItem(item)
-                    universalDismiss()
-                }
-            }
-            .foregroundStyle(GameColors.foreground)
-            .buttonStyle(BubbleButtonStyle(color: viewModel.canSelect(item) ? GameColors.primaryButton : GameColors.disabledSurface))
-        }
-        .padding()
-        .foregroundStyle(Color.white)
-        .background(
-            Image(.backgroundWood)
-                .resizable(resizingMode: .stretch)
-                .overlay(Color.white.opacity(0.1))
-        )
     }
 }
 
 #Preview {
     ShopView(viewModel: .init(items: [
         ShopItem(cost: Resources(honey: 100), product: { Hive() }),
-        ShopItem(cost: Resources(pollen: 100), product: { Hive() }),
+        ShopItem(cost: Resources(pollen: 100), product: { Hive() })
     ], availableResources: { Resources() }))
 }

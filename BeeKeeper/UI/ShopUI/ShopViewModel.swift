@@ -33,7 +33,10 @@ final class ShopViewModel {
         availableResources().canAfford(item.cost)
     }
     
-    func selectItem(_ item: ShopItem) {
+    @discardableResult
+    func selectItem(_ item: ShopItem) -> Bool {
+        guard canSelect(item) else { return false }
         onSelectItem(item)
+        return true
     }
 }

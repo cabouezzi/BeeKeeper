@@ -1,36 +1,60 @@
-//
-//  BeeKeeperTests.swift
-//  BeeKeeperTests
-//
-//  Created by Chaniel Ezzi on 9/8/23.
-//
-
 import XCTest
 @testable import BeeKeeper
 
 final class BeeKeeperTests: XCTestCase {
+    @MainActor
+    func testShopRejectsSelectionWhenAnyResourceIsInsufficient() {
+        let item = ShopItem(cost: Resources(honey: 100, pollen: 50), product: { Hive() })
+        var selectedItems: [ShopItem] = []
+        let model = ShopViewModel(
+            items: [item],
+            availableResources: { Resources(honey: 99, pollen: 500) },
+            onSelectItem: { selectedItems.append($0) }
+        )
 
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
+        XCTAssertFalse(model.canSelect(item))
+        XCTAssertFalse(model.selectItem(item))
+        XCTAssertTrue(selectedItems.isEmpty)
     }
 
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
+    @MainActor
+    func testShopSelectsTheRequestedItemWhenResourcesExactlyMatchCost() {
+        let item = ShopItem(cost: Resources(honey: 100, pollen: 50), product: { Hive() })
+        let otherItem = ShopItem(cost: Resources(honey: 25), product: { Daisy() })
+        var selectedItems: [ShopItem] = []
+        let model = ShopViewModel(
+            items: [otherItem, item],
+            availableResources: { Resources(honey: 100, pollen: 50) },
+            onSelectItem: { selectedItems.append($0) }
+        )
+
+        XCTAssertTrue(model.canSelect(item))
+        XCTAssertTrue(model.selectItem(item))
+        XCTAssertEqual(selectedItems.count, 1)
+        XCTAssertEqual(selectedItems.first?.cost, item.cost)
+        XCTAssertTrue(selectedItems.first?.newProduct() is Hive)
     }
 
-    func testExample() throws {
-        // This is an example of a functional test case.
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // Any test you write for XCTest can be annotated as throws and async.
-        // Mark your test throws to produce an unexpected failure when your test encounters an uncaught error.
-        // Mark your test async to allow awaiting for asynchronous code to complete. Check the results with assertions afterwards.
-    }
+    @MainActor
+    func testShopRechecksResourcesAtSelectionAndAllowsLaterRecovery() {
+        let item = ShopItem(cost: Resources(honey: 100, pollen: 50), product: { Hive() })
+        var resources = Resources(honey: 100, pollen: 50)
+        var selectedItems: [ShopItem] = []
+        let model = ShopViewModel(
+            items: [item],
+            availableResources: { resources },
+            onSelectItem: { selectedItems.append($0) }
+        )
 
-    func testPerformanceExample() throws {
-        // This is an example of a performance test case.
-        self.measure {
-            // Put the code you want to measure the time of here.
-        }
-    }
+        XCTAssertTrue(model.canSelect(item))
+        resources.pollen = 49
+        XCTAssertFalse(model.selectItem(item))
+        XCTAssertTrue(selectedItems.isEmpty)
 
+        resources.pollen = 50
+        XCTAssertTrue(model.canSelect(item))
+        XCTAssertTrue(model.selectItem(item))
+        XCTAssertEqual(selectedItems.count, 1)
+        XCTAssertEqual(selectedItems.first?.cost, item.cost)
+    }
 }

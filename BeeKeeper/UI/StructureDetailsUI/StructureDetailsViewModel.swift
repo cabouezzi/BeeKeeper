@@ -71,28 +71,14 @@ final class StructureDetailsViewModel {
         }
     }
 
-    struct CostItem: Identifiable, Equatable {
-        let name: String
-        let iconName: String
-        let amount: Float
-        var id: String { name }
-    }
+    typealias CostItem = GameResourceCost.Item
 
     static func costItems(_ cost: Resources) -> [CostItem] {
-        [
-            CostItem(name: "Honey", iconName: "honeySymbol", amount: cost.honey),
-            CostItem(name: "Pollen", iconName: "pollenSymbol", amount: cost.pollen),
-            CostItem(name: "Bee bread", iconName: "beeBreadSymbol", amount: cost.beeBread),
-            CostItem(name: "Money", iconName: "honeySymbol", amount: cost.money)
-        ].filter { $0.amount.isFinite && $0.amount > 0 }
+        GameResourceCost.items(cost)
     }
 
     static func costAmountText(_ amount: Float) -> String {
-        guard amount.isFinite, amount >= 0,
-              let decimal = Decimal(string: String(amount), locale: Locale(identifier: "en_US_POSIX")) else {
-            return "Unavailable"
-        }
-        return decimal.formatted(.number.precision(.significantDigits(1...38)))
+        GameResourceCost.amountText(amount)
     }
 
     static func durationText(_ duration: TimeInterval) -> String {
