@@ -21,7 +21,7 @@ struct ShopView: View {
             ZStack(alignment: .bottom) {
                 GameBackdrop(action: close)
                 keeper(shelfHeight: shelfHeight, containerHeight: geometry.size.height)
-                shelf(height: shelfHeight)
+                shelf(height: shelfHeight, safeAreaInsets: geometry.safeAreaInsets)
                     .allowsHitTesting(!closing)
                     .offset(y: reduceMotion ? 0 : (shown ? 0 : shelfHeight + 60))
                     .opacity(shown ? 1 : 0)
@@ -64,10 +64,10 @@ struct ShopView: View {
         .allowsHitTesting(false)
     }
 
-    private func shelf(height: CGFloat) -> some View {
+    private func shelf(height: CGFloat, safeAreaInsets: EdgeInsets) -> some View {
         VStack(spacing: 0) {
             tabs
-            shelfBody(height: height)
+            shelfBody(height: height, safeAreaInsets: safeAreaInsets)
         }
         .backgroundPreferenceValue(ShopSelectedTabKey.self) { anchor in
             GeometryReader { geometry in
@@ -105,7 +105,7 @@ struct ShopView: View {
         }
     }
 
-    private func shelfBody(height: CGFloat) -> some View {
+    private func shelfBody(height: CGFloat, safeAreaInsets: EdgeInsets) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let products = viewModel.items(in: category)
             if products.isEmpty {
@@ -121,10 +121,14 @@ struct ShopView: View {
                                 .onDisappear { hidePreview(at: index) }
                         }
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .padding(.leading, safeAreaInsets.leading + 12)
+                    .padding(.trailing, safeAreaInsets.trailing + 12)
+                    .padding(.vertical, 8)
                 }
                 .scrollIndicators(.visible)
                 .clipped()
+                .padding(.leading, -safeAreaInsets.leading)
+                .padding(.trailing, -safeAreaInsets.trailing)
                 .id(category)
             }
         }
@@ -271,11 +275,13 @@ private struct ShopProductCard: View {
     let enabled: Bool
     let purchase: () -> Void
     @State private var showDescription = false
+    @State private var headerHeight: CGFloat = 44
+    @State private var priceHeight: CGFloat = 48
 
     var body: some View {
         ViewThatFits(in: .vertical) {
-            contents
-            ScrollView { contents.frame(minHeight: height, alignment: .top) }
+            contents.fixedSize(horizontal: false, vertical: true)
+            ScrollView { contents.fixedSize(horizontal: false, vertical: true) }
         }
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 18))
@@ -295,11 +301,13 @@ private struct ShopProductCard: View {
                 .padding(4)
                 .allowsHitTesting(false)
         }
+        .onPreferenceChange(ShopHeaderHeightKey.self) { headerHeight = $0 }
+        .onPreferenceChange(ShopPriceHeightKey.self) { priceHeight = $0 }
         .accessibilityIdentifier("shopItem-\(index)")
     }
 
     private var contents: some View {
-        VStack(spacing: 5) {
+        VStack(spacing: 0) {
             HStack(spacing: 4) {
                 Text(item.name)
                     .font(.system(.caption, design: .rounded, weight: .heavy))
@@ -313,24 +321,13 @@ private struct ShopProductCard: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(showDescription ? "Show preview" : "Show details")
             }
-            Group {
-                if showDescription {
-                    ScrollView {
-                        Text(item.description).font(.caption)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(8)
-                    }
-                } else if let scene {
-                    ShopPreview(scene: scene).accessibilityLabel("\(item.name) preview")
-                } else {
-                    Color.clear
+            .padding(.leading, 6)
+            .background {
+                GeometryReader { geometry in
+                    Color.clear.preference(key: ShopHeaderHeightKey.self, value: geometry.size.height)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .frame(minHeight: 45)
-            .background { GameInsetPanel(cornerRadius: 12) }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            Spacer(minLength: 45)
             Button(action: purchase) {
                 ShopPrice(resources: item.cost)
                     .frame(maxWidth: .infinity)
@@ -342,8 +339,31 @@ private struct ShopProductCard: View {
             .accessibilityLabel(purchaseLabel)
             .accessibilityHint(enabled ? "" : "Not enough resources")
             .accessibilityIdentifier("shopPurchaseButton-\(index)")
+            .background {
+                GeometryReader { geometry in
+                    Color.clear.preference(key: ShopPriceHeightKey.self, value: geometry.size.height)
+                }
+            }
         }
         .padding(6)
+        .frame(minHeight: height, alignment: .top)
+        .background {
+            Group {
+                if showDescription {
+                    ScrollView {
+                        Text(item.description).font(.caption)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(8)
+                    }
+                    .padding(.top, headerHeight + 6)
+                    .padding(.bottom, priceHeight + 6)
+                } else if let scene {
+                    ShopPreview(scene: scene, topInset: headerHeight + 10, bottomInset: priceHeight + 10)
+                        .accessibilityLabel("\(item.name) preview")
+                }
+            }
+        }
     }
 
     private var purchaseLabel: String {
@@ -351,6 +371,16 @@ private struct ShopProductCard: View {
         let price = costs.isEmpty ? "Free" : costs.map { "\($0.name) \(GameResourceCost.amountText($0.amount))" }.joined(separator: ", ")
         return "Buy \(item.name), \(price)"
     }
+}
+
+private struct ShopHeaderHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct ShopPriceHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 private struct ShopPrice: View {
@@ -387,6 +417,8 @@ private struct ShopPrice: View {
 
 private struct ShopPreview: UIViewRepresentable {
     let scene: SCNScene
+    let topInset: CGFloat
+    let bottomInset: CGFloat
 
     func makeUIView(context: Context) -> ShopPreviewView {
         let view = ShopPreviewView()
@@ -401,11 +433,16 @@ private struct ShopPreview: UIViewRepresentable {
 
     func updateUIView(_ view: ShopPreviewView, context: Context) {
         if view.scene !== scene { view.scene = scene }
+        view.topInset = topInset
+        view.bottomInset = bottomInset
         view.setNeedsLayout()
     }
 }
 
 private final class ShopPreviewView: SCNView {
+    var topInset: CGFloat = 0
+    var bottomInset: CGFloat = 0
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0, let scene,
@@ -415,11 +452,13 @@ private final class ShopPreviewView: SCNView {
         let box = model.boundingBox
         var minimum = SIMD3<Double>(repeating: .greatestFiniteMagnitude)
         var maximum = SIMD3<Double>(repeating: -.greatestFiniteMagnitude)
+        var corners: [SIMD3<Double>] = []
         for x in [box.min.x, box.max.x] {
             for y in [box.min.y, box.max.y] {
                 for z in [box.min.z, box.max.z] {
                     let point = model.convertPosition(SCNVector3(x, y, z), to: scene.rootNode)
                     let value = SIMD3(Double(point.x), Double(point.y), Double(point.z))
+                    corners.append(value)
                     minimum = simd_min(minimum, value)
                     maximum = simd_max(maximum, value)
                 }
@@ -427,15 +466,24 @@ private final class ShopPreviewView: SCNView {
         }
         let center = (minimum + maximum) / 2
         let radius = max(simd_length(maximum - minimum) / 2, 0.01)
-        let aspect = Double(bounds.width / bounds.height)
-        lens.usesOrthographicProjection = true
-        lens.orthographicScale = radius * 1.1 / min(1, aspect)
-        lens.zFar = max(100, radius * 10)
         let distance = max(10, radius * 4)
         let direction = simd_normalize(SIMD3<Double>(-7.019, 5.995, 7.197))
         let position = center + direction * distance
         camera.position = SCNVector3(Float(position.x), Float(position.y), Float(position.z))
         camera.look(at: SCNVector3(Float(center.x), Float(center.y), Float(center.z)))
+        let up = camera.simdWorldUp
+        let right = camera.simdWorldRight
+        let worldUp = SIMD3(Double(up.x), Double(up.y), Double(up.z))
+        let worldRight = SIMD3(Double(right.x), Double(right.y), Double(right.z))
+        let halfWidth = corners.map { abs(simd_dot($0 - center, worldRight)) }.max() ?? 0.01
+        let halfHeight = corners.map { abs(simd_dot($0 - center, worldUp)) }.max() ?? 0.01
+        let aspect = Double(bounds.width / bounds.height)
+        let visibleHeight = max(1, bounds.height - topInset - bottomInset)
+        lens.usesOrthographicProjection = true
+        lens.orthographicScale = 1.1 * max(halfWidth / aspect, halfHeight * Double(bounds.height / visibleHeight), 0.01)
+        lens.zFar = max(100, radius * 10)
+        let verticalOffset = Double((topInset - bottomInset) / bounds.height) * lens.orthographicScale
+        camera.simdPosition += up * Float(verticalOffset)
         pointOfView = camera
     }
 }
