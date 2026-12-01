@@ -37,13 +37,13 @@ enum HiveError: LocalizedError {
 }
 
 class Hive: Container, Collector {
-    private(set) var honeycombs: [Honeycomb] {
+    var honeycombs: [Honeycomb] {
         didSet {
             bindHoneycombs()
             onChange?()
         }
     }
-    private(set) var currentConstruction: TimedReward<Honeycomb>? {
+    var currentConstruction: TimedReward<Honeycomb>? {
         didSet {
             oldValue?.onChange = nil
             bindConstruction()

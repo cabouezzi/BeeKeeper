@@ -160,7 +160,20 @@
 		BEE100000000000000000009 /* GameSaveEnvelope.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000009 /* GameSaveEnvelope.swift */; };
 		BEE10000000000000000000A /* GameStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE00000000000000000000A /* GameStateTests.swift */; };
 		BEE10000000000000000000B /* LocalGameSaveServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE00000000000000000000B /* LocalGameSaveServiceTests.swift */; };
+		BEE100000000000000000031 /* GameplaySaveIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000031 /* GameplaySaveIntegrationTests.swift */; };
+		BEE100000000000000000032 /* SaveValidationIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000032 /* SaveValidationIntegrationTests.swift */; };
 		BEE10000000000000000000C /* GameStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE00000000000000000000C /* GameStoreTests.swift */; };
+		BEE10000000000000000000D /* GameReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE00000000000000000000D /* GameReducer.swift */; };
+		BEE10000000000000000000E /* NewGameState.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE00000000000000000000E /* NewGameState.swift */; };
+		BEE10000000000000000000F /* AppContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE00000000000000000000F /* AppContainer.swift */; };
+		BEE100000000000000000010 /* LoggingServicing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000010 /* LoggingServicing.swift */; };
+		BEE100000000000000000011 /* LoggingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000011 /* LoggingService.swift */; };
+		BEE100000000000000000012 /* LoggingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000012 /* LoggingTests.swift */; };
+		BEE100000000000000000013 /* DeviceInfoProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000013 /* DeviceInfoProviding.swift */; };
+		BEE100000000000000000014 /* DeviceInfoProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000014 /* DeviceInfoProvider.swift */; };
+		BEE100000000000000000015 /* GameEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000015 /* GameEvent.swift */; };
+		BEE100000000000000000016 /* GameRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000016 /* GameRules.swift */; };
+		BEE100000000000000000017 /* GameSimulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE000000000000000000017 /* GameSimulation.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -343,7 +356,20 @@
 		BEE000000000000000000009 /* GameSaveEnvelope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameSaveEnvelope.swift; sourceTree = "<group>"; };
 		BEE00000000000000000000A /* GameStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStateTests.swift; sourceTree = "<group>"; };
 		BEE00000000000000000000B /* LocalGameSaveServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalGameSaveServiceTests.swift; sourceTree = "<group>"; };
+		BEE000000000000000000031 /* GameplaySaveIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameplaySaveIntegrationTests.swift; sourceTree = "<group>"; };
+		BEE000000000000000000032 /* SaveValidationIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveValidationIntegrationTests.swift; sourceTree = "<group>"; };
 		BEE00000000000000000000C /* GameStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStoreTests.swift; sourceTree = "<group>"; };
+		BEE00000000000000000000D /* GameReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gameplay/GameReducer.swift; sourceTree = "<group>"; };
+		BEE00000000000000000000E /* NewGameState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gameplay/NewGameState.swift; sourceTree = "<group>"; };
+		BEE00000000000000000000F /* AppContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppContainer.swift; sourceTree = "<group>"; };
+		BEE000000000000000000010 /* LoggingServicing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggingServicing.swift; sourceTree = "<group>"; };
+		BEE000000000000000000011 /* LoggingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggingService.swift; sourceTree = "<group>"; };
+		BEE000000000000000000012 /* LoggingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggingTests.swift; sourceTree = "<group>"; };
+		BEE000000000000000000013 /* DeviceInfoProviding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Device/DeviceInfoProviding.swift; sourceTree = "<group>"; };
+		BEE000000000000000000014 /* DeviceInfoProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Providers/DeviceInfoProvider.swift; sourceTree = "<group>"; };
+		BEE000000000000000000015 /* GameEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gameplay/Commands/GameEvent.swift; sourceTree = "<group>"; };
+		BEE000000000000000000016 /* GameRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gameplay/Rules/GameRules.swift; sourceTree = "<group>"; };
+		BEE000000000000000000017 /* GameSimulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gameplay/Simulation/GameSimulation.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -872,6 +898,8 @@
 				14BB763A2B12903300E15654 /* AppDelegate.swift */,
 				142DF1DA2AD3804C00274986 /* SceneDelegate.swift */,
 				BEE000000000000000000001 /* GameStore.swift */,
+				BEE00000000000000000000F /* AppContainer.swift */,
+				BEE000000000000000000014 /* DeviceInfoProvider.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -880,6 +908,12 @@
 			isa = PBXGroup;
 			children = (
 				BEE200000000000000000003 /* Models */,
+				BEE000000000000000000013 /* DeviceInfoProviding.swift */,
+				BEE00000000000000000000D /* GameReducer.swift */,
+				BEE00000000000000000000E /* NewGameState.swift */,
+				BEE000000000000000000015 /* GameEvent.swift */,
+				BEE000000000000000000016 /* GameRules.swift */,
+				BEE000000000000000000017 /* GameSimulation.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -899,6 +933,7 @@
 			isa = PBXGroup;
 			children = (
 				BEE200000000000000000005 /* GameSaveServicing */,
+				BEE20000000000000000000A /* LoggingServicing */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -911,6 +946,15 @@
 				BEE200000000000000000006 /* DTO */,
 			);
 			path = GameSaveServicing;
+			sourceTree = "<group>";
+		};
+		BEE20000000000000000000A /* LoggingServicing */ = {
+			isa = PBXGroup;
+			children = (
+				BEE000000000000000000010 /* LoggingServicing.swift */,
+				BEE000000000000000000011 /* LoggingService.swift */,
+			);
+			path = LoggingServicing;
 			sourceTree = "<group>";
 		};
 		BEE200000000000000000006 /* DTO */ = {
@@ -933,6 +977,8 @@
 			isa = PBXGroup;
 			children = (
 				BEE00000000000000000000B /* LocalGameSaveServiceTests.swift */,
+				BEE000000000000000000031 /* GameplaySaveIntegrationTests.swift */,
+				BEE000000000000000000032 /* SaveValidationIntegrationTests.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -941,6 +987,7 @@
 			isa = PBXGroup;
 			children = (
 				BEE00000000000000000000C /* GameStoreTests.swift */,
+				BEE000000000000000000012 /* LoggingTests.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -1238,6 +1285,16 @@
 				BEE100000000000000000007 /* GameSaveServicing.swift in Sources */,
 				BEE100000000000000000008 /* LocalGameSaveService.swift in Sources */,
 				BEE100000000000000000009 /* GameSaveEnvelope.swift in Sources */,
+				BEE10000000000000000000D /* GameReducer.swift in Sources */,
+				BEE10000000000000000000E /* NewGameState.swift in Sources */,
+				BEE10000000000000000000F /* AppContainer.swift in Sources */,
+				BEE100000000000000000010 /* LoggingServicing.swift in Sources */,
+				BEE100000000000000000011 /* LoggingService.swift in Sources */,
+				BEE100000000000000000013 /* DeviceInfoProviding.swift in Sources */,
+				BEE100000000000000000014 /* DeviceInfoProvider.swift in Sources */,
+				BEE100000000000000000015 /* GameEvent.swift in Sources */,
+				BEE100000000000000000016 /* GameRules.swift in Sources */,
+				BEE100000000000000000017 /* GameSimulation.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1255,6 +1312,9 @@
 				14835A412AB4DE0D006D0290 /* ResourcesTest.swift in Sources */,
 				BEE10000000000000000000A /* GameStateTests.swift in Sources */,
 				BEE10000000000000000000B /* LocalGameSaveServiceTests.swift in Sources */,
+				BEE100000000000000000031 /* GameplaySaveIntegrationTests.swift in Sources */,
+				BEE100000000000000000032 /* SaveValidationIntegrationTests.swift in Sources */,
+				BEE100000000000000000012 /* LoggingTests.swift in Sources */,
 				BEE10000000000000000000C /* GameStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -54,7 +54,7 @@ final class PollenStorage: Container {
         updateJars()
     }
     
-    private func updateJars() {
+    func updateJars() {
         var index = Float(jars.count)
         if maximum.pollen > 0 {
             index *= containing.pollen / maximum.pollen

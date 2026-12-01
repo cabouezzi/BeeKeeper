@@ -184,6 +184,11 @@ class ApiaryOverlay: SKScene {
             
             button.anchorPoint = CGPoint(x: 0.5, y: 0.5)
             button.size = CGSize(width: buttonSize, height: buttonSize)
+            if button.texture === SKTexture.move || button.texture === SKTexture.info {
+                let background = SKSpriteNode(texture: .blankWhite, size: button.size)
+                background.zPosition = -1
+                button.addChild(background)
+            }
             button.position.x = center - offset + inset
             button.position.y = yPosition
             

@@ -22,6 +22,9 @@ class TutorialViewController: ApiaryViewController {
     }
     let tutorialView: TutorialView
     private var state = State.initial
+    private var didReleaseForCompletion = false
+    private var didFinishReleaseAnimation = false
+    private var didShowClosingDialogue = false
     
     private weak var pointer: SKNode?
     
@@ -80,7 +83,10 @@ class TutorialViewController: ApiaryViewController {
             "Well, well, what do we have here? A surprise visitor in the apiary! I wasn't expecting company today, but I must say, it's a pleasant change from the routine. Have you too sensed the urgency, the responsibility we bear in a world teetering on the brink?"
         ]
         tutorialView.queueSequence(dialogue: dialogue) { [unowned self] in
-            let view = NamePromptView { [unowned self] in
+            let view = NamePromptView(
+                name: GameStore.shared.state?.account.name ?? "The Apiary",
+                rename: { try GameStore.shared.send(.renameAccount($0)) }
+            ) { [unowned self] in
                 self.beginAddingHoneycomb()
             }
             popToMiniScreen(view)
@@ -209,7 +215,7 @@ class TutorialViewController: ApiaryViewController {
     }
     
     override func popToInspectionView(for structure: Structure) {
-        let viewModel = StructureDetailsViewModel(structure: structure)
+        let viewModel = makeStructureDetailsViewModel(for: structure)
         let view = StructureDetailsView(viewModel: viewModel)
         viewModel.didBuildHoneycomb
             .sink { [unowned self] in
@@ -300,20 +306,60 @@ class TutorialViewController: ApiaryViewController {
     @MainActor
     func endTutorial() {
         guard state != .finished else { return }
-        let avc = ApiaryViewController(frame: apiaryView.frame)
-        navigationController?.setViewControllers([avc], animated: false)
-        GameManager.shared.releaseBees()
         state = .finished
+        do {
+            if !didReleaseForCompletion {
+                let hasBees = !GameManager.shared.apiary.bees.isEmpty
+                didFinishReleaseAnimation = !hasBees
+                if hasBees {
+                    apiaryView.onBeeReleaseComplete = { [weak self] in
+                        self?.didFinishReleaseAnimation = true
+                        self?.finishTutorialIfReady()
+                    }
+                }
+                try GameStore.shared.send(.releaseBees(apiaryID: GameManager.shared.apiary.id))
+                didReleaseForCompletion = true
+            }
+            if didShowClosingDialogue { saveAndFinishTutorial() }
+            else { finishTutorialIfReady() }
+        } catch {
+            apiaryView.onBeeReleaseComplete = nil
+            showTutorialSaveError(error)
+        }
+    }
 
-        SettingsManager.shared.isFirstLogin = false
-        GameManager.shared.recordChange()
-        Task { @MainActor in
-            do {
-                try await GameStore.shared.flush()
-            } catch {
-                ErrorReporter.show(error)
+    private func finishTutorialIfReady() {
+        guard didFinishReleaseAnimation, !didShowClosingDialogue else { return }
+        didShowClosingDialogue = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if tutorialView.superview == nil { apiaryView.addSubview(tutorialView) }
+            tutorialView.queueSequence(dialogue: [
+                "There they go… I never get used to goodbyes. Now, let’s hatch a new bee and see what else we can discover together. We’ve got plenty of work ahead of us."
+            ]) { [weak self] in
+                self?.saveAndFinishTutorial()
             }
         }
+    }
+
+    private func saveAndFinishTutorial() {
+        Task { @MainActor in
+            do {
+                try await GameStore.shared.activatePersistence()
+                SettingsManager.shared.isFirstLogin = false
+                let avc = ApiaryViewController(frame: apiaryView.frame)
+                navigationController?.setViewControllers([avc], animated: false)
+            } catch {
+                showTutorialSaveError(error)
+            }
+        }
+    }
+
+    private func showTutorialSaveError(_ error: Error) {
+        state = .stalling
+        let alert = UIAlertController(title: "Unable to save", message: error.localizedDescription, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Retry", style: .default) { [weak self] _ in self?.endTutorial() })
+        present(alert, animated: true)
     }
 }
 

@@ -12,7 +12,7 @@ enum LegacyStateAdapter {
     static func snapshot(
         account: Account,
         activeApiaryID: UUID? = nil,
-        isTutorialComplete: Bool
+        isTutorialComplete: Bool = true
     ) throws -> GameState {
         let apiaries = try account.apiaries.map(apiaryState)
         guard let firstApiary = apiaries.first else {
@@ -29,8 +29,7 @@ enum LegacyStateAdapter {
             name: account.name,
             apiaries: apiaries,
             unlockedGenes: Set(account.unlockedGenes.map { GeneID(rawValue: $0.rawValue) }),
-            activeResearch: research,
-            isTutorialComplete: isTutorialComplete
+            activeResearch: research
         )
         return GameState(account: state, activeApiaryID: selectedID)
     }

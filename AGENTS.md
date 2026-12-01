@@ -2,6 +2,7 @@
 
 Read this file before you change the game. Read the local `AGENTS.md` before you change a layer.
 `AniGen-mac` is a separate repository.
+Read `../Journal.md` for notes about the game and its direction. Keep the notes current.
 
 ## Folders
 

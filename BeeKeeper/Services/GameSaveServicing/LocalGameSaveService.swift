@@ -2,8 +2,6 @@ import Foundation
 
 @MainActor
 final class LocalGameSaveService: GameSaveServicing {
-    static let shared = LocalGameSaveService()
-
     private let store: GameSaveFileStore
     private let defaults: UserDefaults
     private let legacyKey = "account"
@@ -18,79 +16,88 @@ final class LocalGameSaveService: GameSaveServicing {
         self.defaults = defaults
     }
 
-    func hasSave() async -> Bool {
-        let fileExists = await store.exists()
-        return fileExists || defaults.data(forKey: legacyKey) != nil
-    }
-
-    func loadAccount() async throws -> Account {
+    func loadGame() async throws -> GameState? {
         if let data = try await store.read() {
-            return try decodeAccount(from: data)
+            let header = try JSONDecoder().decode(SaveVersion.self, from: data)
+            guard (1...3).contains(header.version) else {
+                throw GameSaveError.unsupportedVersion(header.version)
+            }
+            if header.version == 3 {
+                let state = try JSONDecoder().decode(CanonicalSave.self, from: data).state
+                try validate(state)
+                return state
+            }
+            let legacy = try JSONDecoder().decode(GameSaveEnvelope.self, from: data)
+            if let snapshot = legacy.snapshot {
+                _ = try JSONDecoder().decode(Account.self, from: legacy.account)
+                let state = try JSONDecoder().decode(GameState.self, from: snapshot)
+                try validate(state)
+                let raw = try JSONSerialization.jsonObject(with: snapshot) as? [String: Any]
+                let account = raw?["account"] as? [String: Any]
+                if account?["isTutorialComplete"] as? Bool == false { return nil }
+                return state
+            }
+            let account = try JSONDecoder().decode(Account.self, from: legacy.account)
+            guard legacyTutorialComplete else { return nil }
+            let state = try LegacyStateAdapter.snapshot(account: account)
+            try validate(state)
+            return state
         }
-
-        guard let legacyData = defaults.data(forKey: legacyKey) else {
-            throw GameSaveError.missingSave
-        }
-
+        guard let legacyData = defaults.data(forKey: legacyKey) else { return nil }
         let account = try JSONDecoder().decode(Account.self, from: legacyData)
-        let fileData = try encodeAccount(account)
-        let savedData = try await store.migrateIfNeeded(fileData)
-        let savedAccount = try decodeAccount(from: savedData)
-        defaults.removeObject(forKey: legacyKey)
-        return savedAccount
+        guard legacyTutorialComplete else { return nil }
+        let state = try LegacyStateAdapter.snapshot(account: account)
+        try validate(state)
+        return state
     }
 
-    func loadSnapshot() async throws -> GameState? {
-        guard let data = try await store.read() else { return nil }
-        let envelope = try decodeEnvelope(from: data)
-        guard let snapshot = envelope.snapshot else { return nil }
-        return try JSONDecoder().decode(GameState.self, from: snapshot)
+    private var legacyTutorialComplete: Bool {
+        guard let data = defaults.data(forKey: "first-login"),
+              let isFirstLogin = try? JSONDecoder().decode(Bool.self, from: data) else { return false }
+        return !isFirstLogin
     }
 
-    func saveAccount(_ account: Account) async throws {
-        let previous = try await loadSnapshot()
-        let sameAccount = previous?.account.id == account.id
-        let selectedID = sameAccount && account.apiaries.contains { $0.id == previous?.activeApiaryID }
-            ? previous?.activeApiaryID : nil
-        let updated = try LegacyStateAdapter.snapshot(
-            account: account,
-            activeApiaryID: selectedID,
-            isTutorialComplete: sameAccount ? previous?.account.isTutorialComplete ?? false : false
-        )
-        try await saveSnapshot(updated, account: account)
-    }
-
-    func saveSnapshot(_ snapshot: GameState, account: Account) async throws {
-        let expected = try LegacyStateAdapter.snapshot(
-            account: account,
-            activeApiaryID: snapshot.activeApiaryID,
-            isTutorialComplete: snapshot.account.isTutorialComplete
-        )
-        guard snapshot == expected else { throw GameSaveError.inconsistentSnapshot }
-        let accountData = try JSONEncoder().encode(account)
-        let snapshotData = try JSONEncoder().encode(snapshot)
-        let envelope = GameSaveEnvelope(account: accountData, snapshot: snapshotData)
-        try await store.write(JSONEncoder().encode(envelope))
-        defaults.removeObject(forKey: legacyKey)
-    }
-
-    private func encodeAccount(_ account: Account) throws -> Data {
-        let accountData = try JSONEncoder().encode(account)
-        return try JSONEncoder().encode(GameSaveEnvelope(account: accountData))
-    }
-
-    private func decodeAccount(from data: Data) throws -> Account {
-        let envelope = try decodeEnvelope(from: data)
-        return try JSONDecoder().decode(Account.self, from: envelope.account)
-    }
-
-    private func decodeEnvelope(from data: Data) throws -> GameSaveEnvelope {
-        let envelope = try JSONDecoder().decode(GameSaveEnvelope.self, from: data)
-        guard (1...GameSaveEnvelope.currentVersion).contains(envelope.version) else {
-            throw GameSaveError.unsupportedVersion(envelope.version)
+    private func validate(_ state: GameState) throws {
+        let apiaries = state.account.apiaries
+        guard Set(apiaries.map(\.id)).count == apiaries.count,
+              apiaries.contains(where: { $0.id == state.activeApiaryID }) else {
+            throw GameSaveError.inconsistentSnapshot
         }
-        return envelope
+        for apiary in apiaries {
+            guard Set(apiary.bees.map(\.id)).count == apiary.bees.count,
+                  Set(apiary.structures.map(\.id)).count == apiary.structures.count else {
+                throw GameSaveError.inconsistentSnapshot
+            }
+            for bee in apiary.bees {
+                if let id = bee.assignedStructureID,
+                   !apiary.structures.contains(where: { $0.id == id }) {
+                    throw GameSaveError.inconsistentSnapshot
+                }
+            }
+            for structure in apiary.structures {
+                let assigned = apiary.bees.filter { $0.assignedStructureID == structure.id }.count
+                guard assigned <= structure.maximumAssignedBees else {
+                    throw GameSaveError.inconsistentSnapshot
+                }
+                switch (structure.kind, structure.contents) {
+                case (.hive, .hive), (.incubator, .incubator),
+                     (.honeyStorage, .storage), (.pollenStorage, .storage),
+                     (.daisy, .flower), (.lavender, .flower), (.rose, .flower):
+                    break
+                default:
+                    throw GameSaveError.inconsistentSnapshot
+                }
+            }
+        }
     }
+
+    func saveGame(_ state: GameState) async throws {
+        try validate(state)
+        try await store.write(state)
+        defaults.removeObject(forKey: legacyKey)
+    }
+
+
 }
 
 private actor GameSaveFileStore {
@@ -100,26 +107,33 @@ private actor GameSaveFileStore {
         self.url = url
     }
 
-    func exists() -> Bool {
-        FileManager.default.fileExists(atPath: url.path)
-    }
-
     func read() throws -> Data? {
-        guard exists() else { return nil }
-        return try Data(contentsOf: url)
+        do {
+            return try Data(contentsOf: url)
+        } catch {
+            let fileError = error as NSError
+            if fileError.domain == NSCocoaErrorDomain && fileError.code == CocoaError.fileReadNoSuchFile.rawValue {
+                return nil
+            }
+            throw error
+        }
     }
 
-    func migrateIfNeeded(_ data: Data) throws -> Data {
-        if let current = try read() { return current }
-        try write(data)
-        return data
-    }
-
-    func write(_ data: Data) throws {
+    func write(_ state: GameState) throws {
+        let data = try JSONEncoder().encode(CanonicalSave(state: state))
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
         try data.write(to: url, options: .atomic)
     }
+}
+
+private struct SaveVersion: Decodable {
+    let version: Int
+}
+
+private struct CanonicalSave: Codable {
+    let version = 3
+    let state: GameState
 }

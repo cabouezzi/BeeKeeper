@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct BeeSelectorView: View {
+    @Environment(\.playPopSound) private var playPopSound
     let viewModel: BeeViewModel
     
     init(viewModel: BeeViewModel) {
@@ -33,7 +34,7 @@ struct BeeSelectorView: View {
             List(viewModel.bees, id: \.self) { bee in
                 Button(action: {
                     viewModel.selectedBee = bee
-                    SFXManager.shared.playSound(.pop)
+                    playPopSound()
                 }) {
                     Label {
                         Text(bee.nickname)
@@ -63,6 +64,6 @@ struct BeeSelectorView: View {
 }
 
 #Preview {
-    BeeSelectorView(viewModel: .init(bees: GameManager.shared.apiary.bees.sorted(by: { $0.nickname < $1.nickname })))
+    BeeSelectorView(viewModel: .init(bees: []))
         .background(Color.blue)
 }

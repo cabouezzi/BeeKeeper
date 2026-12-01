@@ -11,14 +11,21 @@ import SwiftUI
 import Observation
 
 class EvolutionViewController: UIViewController {
-    let model = EvolutionDetailsViewModel()
+    let model: EvolutionDetailsViewModel
     
     private let evolutionView: EvolutionView
     let hostingController: UIHostingController<AnyView>
     
     init(frame: CGRect) {
+        let viewModel = EvolutionDetailsViewModel(
+            activeResearch: EvolutionResearchManager.shared.currentResearch,
+            unlockedGenes: GameManager.shared.account.unlockedGenes,
+            researchState: { EvolutionResearchManager.shared.researchState },
+            sendEvent: { try GameStore.shared.send($0) }
+        )
+        model = viewModel
         evolutionView = EvolutionView(frame: frame)
-        hostingController = UIHostingController(rootView: AnyView(EvolutionDetailsView(viewModel: model)))
+        hostingController = UIHostingController(rootView: AnyView(EvolutionDetailsView(viewModel: viewModel)))
         super.init(nibName: nil, bundle: nil)
         
         hostingController.view.backgroundColor = .clear

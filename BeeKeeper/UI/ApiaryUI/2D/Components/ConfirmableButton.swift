@@ -7,11 +7,23 @@
 
 import SwiftUI
 
+private struct PlayPopSoundKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var playPopSound: () -> Void {
+        get { self[PlayPopSoundKey.self] }
+        set { self[PlayPopSoundKey.self] = newValue }
+    }
+}
+
 struct ConfirmableButton<
     Label: View,
     OkLabel: View,
     CancelLabel: View
 >: View {
+    @Environment(\.playPopSound) private var playPopSound
     let action: () -> Void
     let label: () -> Label
     let okLabel: () -> OkLabel
@@ -50,14 +62,14 @@ struct ConfirmableButton<
                 Button(action: {
                     action()
                     isConfirming = false
-                    SFXManager.shared.playSound(.pop)
+                    playPopSound()
                 }) {
                     okLabel()
                 }
                 
                 Button(action: {
                     isConfirming = false
-                    SFXManager.shared.playSound(.pop)
+                    playPopSound()
                 }) {
                     cancelLabel()
                 }
@@ -65,7 +77,7 @@ struct ConfirmableButton<
         } else {
             Button(action: {
                 isConfirming = true
-                SFXManager.shared.playSound(.pop)
+                playPopSound()
             }) {
                 label()
             }

@@ -25,43 +25,11 @@ final class EvolutionResearchManager {
     }
     
     var currentResearch: TimedReward<Gene>? {
-        get { GameManager.shared.account.activeResearch }
-        set {
-            GameManager.shared.account.activeResearch = newValue
-            GameManager.shared.recordChange()
-        }
+        GameManager.shared.account.activeResearch
     }
     
     private init() {
         
     }
     
-    @discardableResult
-    func beginResearch(for gene: Gene) throws -> TimedReward<Gene> {
-        let account = GameManager.shared.account
-        let prereq = GeneNetwork.shared.prerequisites(for: gene)
-        guard prereq.allSatisfy({ account.unlockedGenes.contains($0) }) else {
-            throw GeneError.missingPrerequisites(prereq.filter({ !account.unlockedGenes.contains($0) }))
-        }
-        guard !GameManager.shared.account.unlockedGenes.contains(gene) else {
-            throw GeneError.alreadyResearched(gene)
-        }
-        
-        try GameManager.shared.remove(gene.cost)
-        let research = TimedReward(duration: TimeInterval(hours: 1), reward: gene)
-        currentResearch = research
-        return research
-    }
-    
-    func claimResearch() throws {
-        guard let research = currentResearch else { throw GeneError.nothingResearching }
-        GameManager.shared.unlockGene(research.reward)
-        currentResearch = nil
-    }
-    
-    func forceComplete() throws {
-        guard let research = currentResearch else { throw GeneError.nothingResearching }
-        research.forceComplete()
-        GameManager.shared.recordChange()
-    }
 }

@@ -9,6 +9,9 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(\.universalDismiss) var universalDismiss
+    @Binding var musicVolume: Float
+    @Binding var soundEffectsVolume: Float
+    @Binding var beeEffectsVolume: Float
     
     var body: some View {
         MiniScreenView {
@@ -26,21 +29,21 @@ struct SettingsView: View {
                 // Music Volume
                 VStack(alignment: .leading) {
                     Label("Music Volume", systemImage: "music.note")
-                    Slider(value: SettingsManager.shared.$musicVolume.binding)
+                    Slider(value: $musicVolume)
                         .accentColor(.orange)
                 }
                 
                 // Sound Effects
                 VStack(alignment: .leading) {
                     Label("Sound Effects", systemImage: "speaker.wave.2.fill")
-                    Slider(value: SettingsManager.shared.$soundEffectsVolume.binding)
+                    Slider(value: $soundEffectsVolume)
                         .accentColor(.orange)
                 }
                 
                 // Sound Effects
                 VStack(alignment: .leading) {
                     Label("Buzzing", systemImage: "waveform.path")
-                    Slider(value: SettingsManager.shared.$beeEffectsVolume.binding)
+                    Slider(value: $beeEffectsVolume)
                         .accentColor(.orange)
                 }
                 
@@ -60,5 +63,5 @@ struct SettingsView: View {
 }
 
 #Preview {
-    SettingsView()
+    SettingsView(musicVolume: .constant(0.4), soundEffectsVolume: .constant(0.5), beeEffectsVolume: .constant(0.5))
 }

@@ -34,12 +34,12 @@ class Apiary: Codable {
     var onChange: (() -> Void)? {
         didSet { bindContents() }
     }
-    let id: UUID
+    var id: UUID
     var lastOnline: Date
     
-    private(set) var wildBees: Float { didSet { onChange?() } }
-    private(set) var wildGenePool: [Gene: Float] { didSet { onChange?() } }
-    private(set) var bees: [Bee] {
+    var wildBees: Float { didSet { onChange?() } }
+    var wildGenePool: [Gene: Float] { didSet { onChange?() } }
+    var bees: [Bee] {
         didSet {
             for old in oldValue where !bees.contains(where: { $0 === old }) {
                 old.onChange = nil
@@ -49,7 +49,7 @@ class Apiary: Codable {
             onChange?()
         }
     }
-    private(set) var structures: [Structure] {
+    var structures: [Structure] {
         didSet {
             for old in oldValue where !structures.contains(where: { $0 === old }) {
                 old.onChange = nil

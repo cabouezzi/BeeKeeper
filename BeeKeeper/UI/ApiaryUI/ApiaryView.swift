@@ -10,6 +10,7 @@ import SpriteKit
 
 class ApiaryView: SCNView {
     var apiary: Apiary { GameManager.shared.apiary }
+    var onBeeReleaseComplete: (() -> Void)?
     
     private var sun: SCNLight?
     private var walls: SCNNode?
@@ -140,9 +141,8 @@ class ApiaryView: SCNView {
     }
     
     private func cinematicBeesRelease(_ bees: [Bee]) {
-        subviews.forEach({ $0.removeFromSuperview() })
-        
-        let background = UIView(frame: frame)
+        let background = UIView(frame: bounds)
+        background.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         background.backgroundColor = .black
         background.isUserInteractionEnabled = true
         addSubview(background)
@@ -190,6 +190,9 @@ class ApiaryView: SCNView {
                     
                     self?.overlay.isHidden = false
                     self?.walls?.isHidden = false
+                    let completion = self?.onBeeReleaseComplete
+                    self?.onBeeReleaseComplete = nil
+                    completion?()
                 }
             }
         }
@@ -198,6 +201,22 @@ class ApiaryView: SCNView {
 }
 
 extension ApiaryView: GameObserver {
+    func gameManager(_ account: Account, didSwitchFrom previous: Apiary, to apiary: Apiary) {
+        previous.bees.forEach { $0.removeFromParentNode() }
+        previous.structures.forEach { $0.removeFromParentNode() }
+        camera.follow(nil)
+        loadNodes()
+        overlay.resources.update(animated: false)
+    }
+
+    func gameManager(_ account: Account, _ apiary: Apiary, didAddStructure structure: Structure) {
+        if let geometry = structure.flattenedClone().geometry {
+            let shape = SCNPhysicsShape(geometry: geometry)
+            structure.physicsBody = SCNPhysicsBody(type: .kinematic, shape: shape)
+        }
+        scene?.rootNode.addChildNode(structure)
+    }
+
     func gameManager(_ account: Account, _ apiary: Apiary, didHatchBee bee: Bee) {
         bee.position.y = 3
         bee.position.x = Float.random(in: -5...5)

@@ -81,7 +81,7 @@ struct StructureDetailsView: View {
                                                     .frame(maxWidth: .infinity)
                                                     .hidden()
                                                     .overlay {
-                                                        let cost = GameManager.shared.getHoneycombBuildCost(hive)
+                                                        let cost = viewModel.honeycombCost(for: hive)
                                                         if cost.isEmpty() {
                                                             Text("Free!")
                                                                 .bold()
@@ -96,8 +96,7 @@ struct StructureDetailsView: View {
                                         if hive.constructionState == .idle {
                                             Button("Build") {
                                                 do {
-                                                    try hive.startHoneycombConstruction()
-                                                    GameManager.shared.recordChange()
+                                                    try viewModel.startHoneycomb(in: hive)
                                                 } catch {
                                                     ErrorReporter.show(error)
                                                 }
@@ -110,9 +109,7 @@ struct StructureDetailsView: View {
                                         } else if hive.constructionState == .finished {
                                             Button("Build") {
                                                 do {
-                                                    try hive.claimHoneycombConstruction()
-                                                    GameManager.shared.recordChange()
-                                                    viewModel.didBuildHoneycomb.send(())
+                                                    try viewModel.claimHoneycomb(in: hive)
                                                     universalDismiss()
                                                 } catch {
                                                     ErrorReporter.show(error)
@@ -186,7 +183,7 @@ struct StructureDetailsView: View {
                                                 .frame(maxWidth: .infinity)
                                                 .hidden()
                                                 .overlay {
-                                                    let cost = GameManager.shared.getIncubationCost()
+                                                    let cost = viewModel.incubationCost
                                                     if cost.isEmpty() {
                                                         Text("Free!")
                                                             .bold()
@@ -205,9 +202,7 @@ struct StructureDetailsView: View {
                                 } else if incubator.state == .idle {
                                     Button("Incubate") {
                                         do {
-                                            let time = GameManager.shared.getIncubationTime()
-                                            try incubator.startIncubating(time)
-                                            GameManager.shared.recordChange()
+                                            try viewModel.startIncubation(in: incubator)
                                         } catch {
                                             ErrorReporter.show(error)
                                         }
@@ -235,7 +230,7 @@ struct StructureDetailsView: View {
     
     @ViewBuilder
     private func BeesPopUp() -> some View {
-        let beeViewModel = BeeViewModel(bees: GameManager.shared.apiary.bees, selectedBee: nil)
+        let beeViewModel = BeeViewModel(bees: viewModel.bees, selectedBee: nil)
         ZStack {
             Color.black
                 .opacity(0.7)
@@ -250,9 +245,8 @@ struct StructureDetailsView: View {
                 
                 Button("Assign") {
                     do {
-                        try beeViewModel.selectedBee?.assign(to: viewModel.structure)
-                        if beeViewModel.selectedBee != nil {
-                            GameManager.shared.recordChange()
+                        if let bee = beeViewModel.selectedBee {
+                            try viewModel.assign(bee)
                         }
                         showBeeList = false
                     } catch {
@@ -304,9 +298,7 @@ struct StructureDetailsView: View {
                     
                     Button("OK") {
                         do {
-                            incubator.currentIncubation?.reward.setNickname(newBeeName)
-                            try incubator.hatch()
-                            GameManager.shared.recordChange()
+                            try viewModel.hatchBee(in: incubator, name: newBeeName)
                             showNamingScreen = false
                             universalDismiss()
                         } catch {
@@ -337,17 +329,13 @@ struct StructureDetailsView: View {
 }
 
 #Preview {
-//    let viewModel = {
-//        let incubator = Incubator()
-//        try? incubator.startIncubating(.init(seconds: 10))
-//        return StructureDetailsViewModel(structure: incubator)
-//    }()
-//    StructureDetailsView(viewModel: viewModel)
-    
     let hiveModel = {
         let hive = Hive()
         try! Bee().assign(to: hive)
-        return StructureDetailsViewModel(structure: hive)
+        return StructureDetailsViewModel(
+            structure: hive, apiaryID: UUID.init, bees: { [] },
+            honeycombCost: { _ in Resources() }, incubationCost: { Resources() }, send: { _ in }
+        )
     }()
     StructureDetailsView(viewModel: hiveModel)
 }

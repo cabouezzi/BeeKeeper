@@ -42,6 +42,11 @@ struct MiniScreenView<Content: View>: View {
 
     var body: some View {
         ZStack {
+            Color.black.opacity(0.2)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture(perform: universalDismiss)
+
             content()
                 .padding()
                 .frame(maxWidth: 600)
@@ -52,13 +57,7 @@ struct MiniScreenView<Content: View>: View {
                         .stroke(Color(uiColor: .darkBrown), lineWidth: 5)
                 )
         }
-        .ignoresSafeArea()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            Color.black.opacity(0.2)
-                .ignoresSafeArea()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .onTapGesture(perform: universalDismiss)
-        )
+        .ignoresSafeArea()
     }
 }

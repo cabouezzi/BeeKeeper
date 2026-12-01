@@ -11,6 +11,13 @@ protocol GameObserver: AnyObject {
     func gameManager(_ account: Account, _ apiary: Apiary, didHatchBee bee: Bee)
     func gameManager(_ account: Account, _ apiary: Apiary, didUpdateResources resources: Resources)
     func gameManager(_ account: Account, _ apiary: Apiary, didReleaseBees bees: [Bee])
+    func gameManager(_ account: Account, _ apiary: Apiary, didAddStructure structure: Structure)
+    func gameManager(_ account: Account, didSwitchFrom previous: Apiary, to apiary: Apiary)
+}
+
+extension GameObserver {
+    func gameManager(_ account: Account, _ apiary: Apiary, didAddStructure structure: Structure) {}
+    func gameManager(_ account: Account, didSwitchFrom previous: Apiary, to apiary: Apiary) {}
 }
 
 enum GameManagerError: LocalizedError {
@@ -45,7 +52,6 @@ final class GameManager: NSObject {
         account = Account()
         apiary = account.apiaries.first!
         super.init()
-        bindAccount()
         gameTicker.setHandler { [weak self] timer in
             self?.onTick(timer.timeInterval)
         }
@@ -53,11 +59,9 @@ final class GameManager: NSObject {
     }
     
     private func onTick(_ seconds: TimeInterval) {
-        apiary.tickWildBees(seconds)
-        if Date().timeIntervalSince(lastCheckpoint) >= 30 {
-            lastCheckpoint = .now
-            recordChange()
-        }
+        Task { @MainActor [weak self] in
+            guard let self, UIApplication.shared.applicationState == .active, GameStore.shared.state != nil else { return }
+            try? GameStore.shared.send(.advanceTime(to: .now))
         
         // TODO: Make formula instead of loop
         
@@ -66,11 +70,12 @@ final class GameManager: NSObject {
                 if let collector = structure as? (Container & Collector), let resource = collector.resourceTargets().first {
                     if collector.containing[keyPath: resource] > collector.maximum[keyPath: resource] * 0.8 {
                         collector.showResourceBubble {
-                            self.collect(from: collector)
+                            try? GameStore.shared.send(.collect(apiaryID: self.apiary.id, structureID: collector.id))
                         }
                     }
                 }
             }
+        }
         }
     }
     
@@ -98,6 +103,196 @@ final class GameManager: NSObject {
             guard let observer = closure() else { return }
             block(observer)
         }
+    }
+
+    func applyProjection(_ state: GameState) throws {
+        let initial = account.id != state.account.id
+        if initial {
+            account.onChange = nil
+            account = Account()
+            account.id = state.account.id
+            account.apiaries = []
+        }
+        let previousActive = initial ? nil : apiary
+        if account.name != state.account.name { account.name = state.account.name }
+        account.unlockedGenes = try Set(state.account.unlockedGenes.map { try projectedGene($0) })
+        account.activeResearch = try state.account.activeResearch.map { job in
+            let reward = try projectedGene(job.reward)
+            let result = TimedReward(startDate: job.startDate, duration: job.duration, reward: reward)
+            result.endDate = job.endDate
+            return result
+        }
+        var addedBees: [Bee] = []
+        var removedBees: [Bee] = []
+        var addedStructures: [Structure] = []
+        var nextApiaries: [Apiary] = []
+        for value in state.account.apiaries {
+            let existing = account.apiaries.first { $0.id == value.id }
+            let target = existing ?? Apiary()
+            if existing == nil {
+                target.bees = []
+                target.structures = []
+                target.id = value.id
+            }
+            target.onChange = nil
+            target.lastOnline = value.lastSimulatedAt
+            target.wildBees = value.wildBeeCount
+            var genePool: [Gene: Float] = [:]
+            for (gene, count) in value.wildGenePool { genePool[try projectedGene(gene)] = count }
+            target.wildGenePool = genePool
+
+            let oldBees = target.bees
+            var nextStructures: [Structure] = []
+            for structure in value.structures {
+                let current = target.structures.first { $0.id == structure.id }
+                let node = current ?? makeStructure(structure.kind)
+                node.id = structure.id
+                try project(structure, onto: node)
+                if current == nil {
+                    node.position.x = Float(structure.area.x) + Float(structure.area.width) / 2
+                    node.position.z = Float(structure.area.y) + Float(structure.area.height) / 2
+                }
+                nextStructures.append(node)
+                if current == nil && previousActive === target { addedStructures.append(node) }
+            }
+            for old in target.structures where !nextStructures.contains(where: { $0 === old }) {
+                old.removeFromParentNode()
+            }
+            target.structures = nextStructures
+
+            var nextBees: [Bee] = []
+            for bee in value.bees {
+                let current = oldBees.first { $0.id == bee.id }
+                let genes = try Set(bee.genes.map { try projectedGene($0) })
+                let node = current ?? Bee(genes)
+                node.id = bee.id
+                if node.nickname != bee.nickname { node.setNickname(bee.nickname) }
+                nextBees.append(node)
+                if current == nil && previousActive === target { addedBees.append(node) }
+            }
+            if previousActive === target {
+                removedBees += oldBees.filter { old in !nextBees.contains(where: { $0 === old }) }
+            }
+            for bee in oldBees where !value.bees.contains(where: { $0.id == bee.id && $0.assignedStructureID == bee.producerAssignmentId }) {
+                try? bee.assign(to: nil)
+            }
+            target.bees = nextBees
+            for (index, bee) in value.bees.enumerated() {
+                if let id = bee.assignedStructureID, nextBees[index].producerAssignmentId != id {
+                    guard let structure = nextStructures.first(where: { $0.id == id }) else { throw GameManagerError.unknownApiary }
+                    try nextBees[index].assign(to: structure)
+                }
+            }
+            nextApiaries.append(target)
+        }
+        guard let selected = nextApiaries.first(where: { $0.id == state.activeApiaryID }) else { throw GameManagerError.unknownApiary }
+        account.apiaries = nextApiaries
+        apiary = selected
+        if let previousActive, previousActive !== selected {
+            notifyObservers { $0.gameManager(account, didSwitchFrom: previousActive, to: selected) }
+        }
+        if !initial && previousActive === selected {
+            for structure in addedStructures { notifyObservers { $0.gameManager(account, selected, didAddStructure: structure) } }
+            for bee in addedBees { notifyObservers { $0.gameManager(account, selected, didHatchBee: bee) } }
+            if !removedBees.isEmpty { notifyObservers { $0.gameManager(account, selected, didReleaseBees: removedBees) } }
+            notifyObservers { $0.gameManager(account, selected, didUpdateResources: getAllResources()) }
+        }
+    }
+
+    private func projectedGene(_ id: GeneID) throws -> Gene {
+        guard let gene = Gene(rawValue: id.rawValue) else { throw GameRuleError.invalidGene }
+        return gene
+    }
+
+    private func makeStructure(_ kind: StructureKind) -> Structure {
+        switch kind {
+        case .hive: Hive()
+        case .incubator: Incubator()
+        case .honeyStorage: HoneyStorage()
+        case .pollenStorage: PollenStorage()
+        case .daisy: Daisy()
+        case .lavender: Lavender()
+        case .rose: Rose()
+        }
+    }
+
+    private func project(_ value: StructureState, onto node: Structure) throws {
+        let changedArea = node.area.x != value.area.x || node.area.y != value.area.y || node.area.width != value.area.width || node.area.height != value.area.height
+        if changedArea {
+            node.area = DiscreteRect(x: value.area.x, y: value.area.y, width: value.area.width, height: value.area.height)
+            node.position.x = Float(value.area.x) + Float(value.area.width) / 2
+            node.position.z = Float(value.area.y) + Float(value.area.height) / 2
+        }
+        node.level = value.level
+        node.maximumAssignedBees = value.maximumAssignedBees
+        switch value.contents {
+        case .storage(let storage):
+            guard let node = node as? Container else { throw GameRuleError.missingStructure }
+            node.maximum = resources(storage.maximum)
+            node.containing = resources(storage.containing)
+            (node as? HoneyStorage)?.updateFiller()
+            (node as? PollenStorage)?.updateJars()
+        case .flower(let flower):
+            guard let node = node as? Flower else { throw GameRuleError.missingStructure }
+            node.datePlanted = flower.datePlanted
+            node.lifespan = flower.lifespan
+            node.maximum = resources(flower.storage.maximum)
+            node.containing = resources(flower.storage.containing)
+        case .incubator(let job):
+            guard let node = node as? Incubator else { throw GameRuleError.missingStructure }
+            if let job, let existing = node.currentIncubation, existing.reward.id == job.reward.id {
+                existing.reward.setNickname(job.reward.nickname)
+                existing.endDate = job.endDate
+            } else {
+            node.currentIncubation = try job.map { job in
+                let genes = try Set(job.reward.genes.map { try projectedGene($0) })
+                let bee = Bee(genes)
+                bee.id = job.reward.id
+                bee.setNickname(job.reward.nickname)
+                let result = TimedReward(startDate: job.startDate, duration: job.duration, reward: bee)
+                result.endDate = job.endDate
+                return result
+            }
+            }
+        case .hive(let value):
+            guard let node = node as? Hive else { throw GameRuleError.missingStructure }
+            var next: [Honeycomb] = []
+            for (index, value) in value.honeycombs.enumerated() {
+                let current = node.honeycombs.first { $0.id == value.id }
+                let comb = current ?? (value.kind == .pollen ? Pollencomb(hive: node) : Honeycomb(hive: node))
+                comb.id = value.id
+                comb.hive = node
+                comb.containing = resources(value.storage.containing)
+                comb.maximum = resources(value.storage.maximum)
+                if current == nil {
+                    node.addChildNode(comb)
+                    comb.position.y = (comb.geometry?.height ?? 0) * 0.7
+                    comb.position.z = Float(index - 1) * (node.geometry?.depth ?? 0) / 4
+                }
+                next.append(comb)
+            }
+            for old in node.honeycombs where !next.contains(where: { $0 === old }) { old.removeFromParentNode() }
+            node.honeycombs = next
+            if let job = value.currentConstruction, let existing = node.currentConstruction, existing.reward.id == job.reward.id {
+                existing.endDate = job.endDate
+                existing.reward.containing = resources(job.reward.storage.containing)
+                existing.reward.maximum = resources(job.reward.storage.maximum)
+            } else {
+            node.currentConstruction = value.currentConstruction.map { job in
+                let comb: Honeycomb = job.reward.kind == .pollen ? Pollencomb(hive: node) : Honeycomb(hive: node)
+                comb.id = job.reward.id
+                comb.containing = resources(job.reward.storage.containing)
+                comb.maximum = resources(job.reward.storage.maximum)
+                let result = TimedReward(startDate: job.startDate, duration: job.duration, reward: comb)
+                result.endDate = job.endDate
+                return result
+            }
+            }
+        }
+    }
+
+    private func resources(_ value: ResourceState) -> Resources {
+        Resources(money: value.money, honey: value.honey, pollen: value.pollen, beeBread: value.beeBread)
     }
     
     // MARK: - Account-Dependent
@@ -239,90 +434,49 @@ final class GameManager: NSObject {
         recordChange()
     }
     
-    /// Returns the cost for incubating a new bee. Dependent on number of bees, and therefore on apiary.
     func getIncubationCost() -> Resources {
-        // Free for tutorial
-        if SettingsManager.shared.isFirstLogin {
-            return Resources()
-        }
-        
-        let beeIndex = apiary.bees.count
-        
-        switch beeIndex {
-        case 0, 1:
-            return Resources()
-            
-        case 2...8:
-            let pollen = Float(100 * Int(pow(1.5, Double(beeIndex - 2))))
-            let honey = beeIndex >= 5 ? Float(100 * (beeIndex - 4)) : 0
-            if honey > 0 {
-                return Resources(honey: honey, pollen: pollen)
-            } else {
-                return Resources(pollen: pollen)
-            }
-            
-        case 9:
-            return Resources(honey: 1000, pollen: 1500, beeBread: 1)
-            
-        case 10:
-            return Resources(honey: 1200, pollen: 2000, beeBread: 2)
-            
-        case 11:
-            return Resources(honey: 1500, pollen: 3000, beeBread: 3)
-            
-        default:
-            return Resources(money: .infinity, honey: .infinity, pollen: .infinity, beeBread: .infinity)
-        }
+        GamePricing.incubationCost(beeCount: apiary.bees.count, tutorial: SettingsManager.shared.isFirstLogin)
     }
-    
-    /// Returns the time for incubating a new bee. Dependent on number of bees, and therefore on apiary.
+
     func getIncubationTime() -> TimeInterval {
-        return 15 * pow(Double(account.unlockedGenes.count) + 1, TimeInterval(apiary.bees.count))
+        15 * pow(Double(account.unlockedGenes.count) + 1, TimeInterval(apiary.bees.count))
     }
-    
-    
+
     func getHoneycombBuildCost(_ hive: Hive) -> Resources {
-        if SettingsManager.shared.isFirstLogin && hive.honeycombs.isEmpty {
-            return Resources()
-        }
-        
-        var cost = Resources(honey: 750).multiplying(Float(hive.honeycombs.count + 1))
-        
-        for bee in hive.assignedBees {
-            if bee.genetics.contains(.engineerIII) {
-                cost = cost.subtracting(Resources(honey: 75))
-            } else if bee.genetics.contains(.engineerII) {
-                cost = cost.subtracting(Resources(honey: 50))
-            } else if bee.genetics.contains(.engineerI) {
-                cost = cost.subtracting(Resources(honey: 25))
-            }
-        }
-        
-        if !cost.canAfford(Resources()) {
-            cost = Resources()
-        }
-        return cost
+        honeycombTerms(hive).cost
     }
-    
+
     func getHoneycombBuildTime(_ hive: Hive) -> TimeInterval {
-        if SettingsManager.shared.isFirstLogin && hive.honeycombs.isEmpty {
-            return 5
+        honeycombTerms(hive).duration
+    }
+
+    private func honeycombTerms(_ hive: Hive) -> (cost: Resources, duration: TimeInterval) {
+        let workers = hive.assignedBees.map { bee in
+            BeeState(id: bee.id, nickname: bee.nickname,
+                     genes: Set(bee.genetics.map { GeneID(rawValue: $0.rawValue) }),
+                     assignedStructureID: bee.producerAssignmentId)
         }
-        
-        // Percentage
-        var factor: TimeInterval = 1.0
-        
-        for bee in hive.assignedBees {
-            if bee.genetics.contains(.engineerIII) {
-                factor -= 0.05
-            } else if bee.genetics.contains(.engineerII) {
-                factor -= 0.025
-            } else if bee.genetics.contains(.engineerI) {
-                factor -= 0.01
-            }
-        }
-        
-        let time = TimeInterval(hours: 1) * pow(5, TimeInterval(hive.honeycombs.count)) * factor
-        return time
+        return GamePricing.honeycombTerms(count: hive.honeycombs.count, workers: workers,
+                                           tutorial: SettingsManager.shared.isFirstLogin)
+    }
+}
+
+enum GamePricing {
+    static var unavailable: Resources {
+        Resources(money: .infinity, honey: .infinity, pollen: .infinity, beeBread: .infinity)
+    }
+
+    static func incubationCost(beeCount: Int, tutorial: Bool) -> Resources {
+        guard let cost = GameRules.incubationOffer(count: beeCount, tutorial: tutorial) else { return unavailable }
+        return resources(cost)
+    }
+
+    static func honeycombTerms(count: Int, workers: [BeeState], tutorial: Bool) -> (cost: Resources, duration: TimeInterval) {
+        guard let terms = GameRules.honeycombOffer(count: count, workers: workers, tutorial: tutorial) else { return (unavailable, .infinity) }
+        return (resources(terms.cost), terms.duration)
+    }
+
+    private static func resources(_ value: ResourceState) -> Resources {
+        Resources(money: value.money, honey: value.honey, pollen: value.pollen, beeBread: value.beeBread)
     }
 }

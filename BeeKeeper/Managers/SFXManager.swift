@@ -14,6 +14,17 @@ enum SFXError: LocalizedError {
 
 class SFXManager: NSObject {
     static let shared = SFXManager()
+
+    static var audioDisabledForTests: Bool {
+        #if targetEnvironment(simulator)
+        let environment = ProcessInfo.processInfo.environment
+        return environment["BEEKEEPER_DISABLE_AUDIO"] == "1"
+            || environment["XCTestConfigurationFilePath"] != nil
+            || environment["XCTestSessionIdentifier"] != nil
+        #else
+        return false
+        #endif
+    }
     
     enum Music {
         case evolution, birds, childish
@@ -167,6 +178,7 @@ class SFXManager: NSObject {
     }
     
     func playSound(_ sound: Sounds) {
+        guard !Self.audioDisabledForTests else { return }
         guard let player = try? loadPlayer(sound.filepath) else { return }
         player.volume = SettingsManager.shared.soundEffectsVolume
         player.play()
@@ -179,6 +191,7 @@ class SFXManager: NSObject {
     }
     
     func playMusic(_ music: Music) {
+        guard !Self.audioDisabledForTests else { return }
         guard let player = try? loadPlayer(music.filepath)
         else { return }
         
