@@ -44,14 +44,15 @@ struct BeeSelectorView: View {
                     } icon: {
                         Image(bee.producerAssignment is Flower ? .flower : .hive)
                             .resizable()
-                            .foregroundStyle(Color(uiColor: .baige))
+                            .foregroundStyle(bee == viewModel.selectedBee ? GameColors.foreground : Color(uiColor: .baige))
                             .opacity(bee.producerAssignment == nil ? 0 : 1)
                     }
                     .labelStyle(FontMatchedLabelStyle())
                 }
+                .foregroundStyle(bee == viewModel.selectedBee ? GameColors.foreground : GameColors.foregroundOnDark)
                 .contentShape(RoundedRectangle(cornerRadius: 12))
                 .listRowBackground(
-                    (bee == viewModel.selectedBee ? Color.orange : Color.black.opacity(0.1))
+                    (bee == viewModel.selectedBee ? GameColors.focusedSurface : Color.black.opacity(0.1))
                         .cornerRadius(10)
                 )
             }

@@ -29,11 +29,18 @@ final class ShopViewModel {
         self.onSelectItem = onSelectItem
     }
     
+    func items(in category: ShopCategory) -> [(offset: Int, element: ShopItem)] {
+        Array(items.enumerated()).filter { category == .all || $0.element.category == category }
+    }
+
     func canSelect(_ item: ShopItem) -> Bool {
         availableResources().canAfford(item.cost)
     }
     
-    func selectItem(_ item: ShopItem) {
+    @discardableResult
+    func selectItem(_ item: ShopItem) -> Bool {
+        guard canSelect(item) else { return false }
         onSelectItem(item)
+        return true
     }
 }

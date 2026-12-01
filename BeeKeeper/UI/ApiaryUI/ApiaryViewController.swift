@@ -355,6 +355,19 @@ class ApiaryViewController: UIViewController {
                 guard let state = GameStore.shared.state, let apiary = state.activeApiary else { return GamePricing.unavailable }
                 return GamePricing.incubationCost(beeCount: apiary.bees.count, tutorial: GameStore.shared.isTutorial)
             },
+            honeycombDuration: { hive in
+                guard let state = GameStore.shared.state, let apiary = state.activeApiary,
+                      let structure = apiary.structures.first(where: { $0.id == hive.id }),
+                      case .hive(let contents) = structure.contents else { return .infinity }
+                let workers = apiary.bees.filter { $0.assignedStructureID == hive.id }
+                return GamePricing.honeycombTerms(count: contents.honeycombs.count, workers: workers,
+                                                   tutorial: GameStore.shared.isTutorial).duration
+            },
+            incubationDuration: {
+                guard let state = GameStore.shared.state, let apiary = state.activeApiary else { return .infinity }
+                return GameRules.incubationDuration(beeCount: apiary.bees.count,
+                                                    unlockedGeneCount: state.account.unlockedGenes.count)
+            },
             send: { try GameStore.shared.send($0) }
         )
     }

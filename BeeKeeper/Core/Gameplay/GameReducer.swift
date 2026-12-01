@@ -75,7 +75,7 @@ enum GameReducer {
             let count = state.account.apiaries[ai].bees.count
             guard let cost = GameRules.incubationOffer(count: count, tutorial: tutorial) else { throw GameRuleError.capacity }
             try spend(cost, in: &state.account.apiaries[ai])
-            let duration = 15 * pow(Double(state.account.unlockedGenes.count) + 1, Double(count))
+            let duration = GameRules.incubationDuration(beeCount: count, unlockedGeneCount: state.account.unlockedGenes.count)
             let bee = BeeState(id: beeID, nickname: beeID.uuidString, genes: state.account.unlockedGenes, assignedStructureID: nil)
             state.account.apiaries[ai].structures[si].contents = .incubator(TimedJobState(startDate: now, duration: duration, endDate: now.addingTimeInterval(duration), reward: bee))
         case .hatchBee(let apiaryID, let structureID, let name, let now):

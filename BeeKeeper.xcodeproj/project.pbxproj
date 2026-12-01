@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C010A5B92AC246AFB48BBD04 /* GamePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A5B92AC246AFB48BBD05 /* GamePanel.swift */; };
+		C010A5B92AC246AFB48BBD02 /* GameColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A5B92AC246AFB48BBD01 /* GameColors.swift */; };
 		1405AC1B2B145310003B0079 /* ModelBase.scn in Resources */ = {isa = PBXBuildFile; fileRef = 1405AC1A2B145310003B0079 /* ModelBase.scn */; };
 		1405AC2B2B15895A003B0079 /* GeneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1405AC2A2B15895A003B0079 /* GeneTests.swift */; };
 		1405AC2D2B158C3F003B0079 /* GeneNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1405AC2C2B158C3F003B0079 /* GeneNetwork.swift */; };
@@ -107,7 +109,7 @@
 		148ACE902B534C2B00A0F948 /* assets.scnassets in Resources */ = {isa = PBXBuildFile; fileRef = 148ACE8F2B534C2B00A0F948 /* assets.scnassets */; };
 		148ACE932B53540800A0F948 /* Bubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148ACE922B53540800A0F948 /* Bubble.swift */; };
 		148BBECA2B1BD03F00C86AB5 /* TimeInterval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148BBEC92B1BD03F00C86AB5 /* TimeInterval.swift */; };
-		148BBECC2B1C115100C86AB5 /* SKTextNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148BBECB2B1C115100C86AB5 /* SKTextNode.swift */; };
+		148BBECC2B1C115100C86AB5 /* ApiaryNameplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148BBECB2B1C115100C86AB5 /* ApiaryNameplate.swift */; };
 		14A0B6ED2B7476B900D41DD9 /* SettingsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14A0B6EC2B7476B900D41DD9 /* SettingsManager.swift */; };
 		14A0B6F32B747B0C00D41DD9 /* bubbles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 14A0B6EF2B747B0C00D41DD9 /* bubbles.mp3 */; };
 		14A0B6F42B747B0C00D41DD9 /* select.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 14A0B6F02B747B0C00D41DD9 /* select.mp3 */; };
@@ -199,6 +201,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C010A5B92AC246AFB48BBD05 /* GamePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamePanel.swift; sourceTree = "<group>"; };
+		C010A5B92AC246AFB48BBD01 /* GameColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameColors.swift; sourceTree = "<group>"; };
 		1405AC1A2B145310003B0079 /* ModelBase.scn */ = {isa = PBXFileReference; lastKnownFileType = file.bplist; path = ModelBase.scn; sourceTree = "<group>"; };
 		1405AC2A2B15895A003B0079 /* GeneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneTests.swift; sourceTree = "<group>"; };
 		1405AC2C2B158C3F003B0079 /* GeneNetwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneNetwork.swift; sourceTree = "<group>"; };
@@ -302,7 +306,7 @@
 		148ACE8F2B534C2B00A0F948 /* assets.scnassets */ = {isa = PBXFileReference; lastKnownFileType = wrapper.scnassets; path = assets.scnassets; sourceTree = "<group>"; };
 		148ACE922B53540800A0F948 /* Bubble.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bubble.swift; sourceTree = "<group>"; };
 		148BBEC92B1BD03F00C86AB5 /* TimeInterval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeInterval.swift; sourceTree = "<group>"; };
-		148BBECB2B1C115100C86AB5 /* SKTextNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SKTextNode.swift; sourceTree = "<group>"; };
+		148BBECB2B1C115100C86AB5 /* ApiaryNameplate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApiaryNameplate.swift; sourceTree = "<group>"; };
 		14A0B6EC2B7476B900D41DD9 /* SettingsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsManager.swift; sourceTree = "<group>"; };
 		14A0B6EF2B747B0C00D41DD9 /* bubbles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = bubbles.mp3; sourceTree = "<group>"; };
 		14A0B6F02B747B0C00D41DD9 /* select.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = select.mp3; sourceTree = "<group>"; };
@@ -399,6 +403,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		C010A5B92AC246AFB48BBD03 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				C010A5B92AC246AFB48BBD01 /* GameColors.swift */,
+				C010A5B92AC246AFB48BBD05 /* GamePanel.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		141AC49B2B509C41006DD1F8 /* Components */ = {
 			isa = PBXGroup;
 			children = (
@@ -407,7 +420,7 @@
 				14B17EBA2E00CC1C008F899D /* SmartCountdownView.swift */,
 				14B17EB82E00B54C008F899D /* AttributedStringView.swift */,
 				14835A2A2AB01327006D0290 /* SKButton.swift */,
-				148BBECB2B1C115100C86AB5 /* SKTextNode.swift */,
+				148BBECB2B1C115100C86AB5 /* ApiaryNameplate.swift */,
 				148359C72AB01091006D0290 /* ResourceBar.swift */,
 				148359C52AB01091006D0290 /* AnimatedNumberNode.swift */,
 			);
@@ -567,6 +580,7 @@
 				14A7DE862AD3AA5800D2FD4A /* EvolutionUI */,
 				145749442B619301004FAD7D /* BeeListUI */,
 				1471B96C2B676DB7006DE737 /* StructureDetailsUI */,
+				C010A5B92AC246AFB48BBD03 /* Shared */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -1220,6 +1234,8 @@
 				14835A072AB01091006D0290 /* Structure.swift in Sources */,
 				14835A0B2AB01091006D0290 /* Flower.swift in Sources */,
 				14B17EB62E00AAFC008F899D /* StructureDetailsView.swift in Sources */,
+				C010A5B92AC246AFB48BBD02 /* GameColors.swift in Sources */,
+				C010A5B92AC246AFB48BBD04 /* GamePanel.swift in Sources */,
 				14835A132AB01091006D0290 /* Hive.swift in Sources */,
 				14B17EC82E0362B2008F899D /* FontMatchedLabelStyle.swift in Sources */,
 				146CA1DF2E04DF900025925F /* BindDimension.swift in Sources */,
@@ -1270,7 +1286,7 @@
 				1471B9702B684015006DE737 /* UILabel.swift in Sources */,
 				1471B9832B718A8B006DE737 /* TutorialView.swift in Sources */,
 				14835A032AB01091006D0290 /* Producer.swift in Sources */,
-				148BBECC2B1C115100C86AB5 /* SKTextNode.swift in Sources */,
+				148BBECC2B1C115100C86AB5 /* ApiaryNameplate.swift in Sources */,
 				142211162B56FAFE0060C51A /* Camera.swift in Sources */,
 				1405AC2F2B1599D3003B0079 /* UIBezierPath.swift in Sources */,
 				148359EB2AB01091006D0290 /* Meshes.swift in Sources */,

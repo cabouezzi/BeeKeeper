@@ -51,6 +51,7 @@ Current code also uses `Managers/`, `Models/`, `Support/`, and `UI/*UI/`. Move a
 ## Feature work
 
 For each feature, create three agents: a developer, a reviewer, and a tester. Use a different agent for each role.
+Use the latest available Terra model with `high` reasoning for each agent. Check available models before you start an agent.
 
 1. Define the player behavior and acceptance checks. Give the work to the developer.
 2. After the developer finishes, ask the reviewer to check the change. Ask the developer to fix review findings.

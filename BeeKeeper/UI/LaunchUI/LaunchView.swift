@@ -6,6 +6,7 @@
 //
 
 import UIKit
+import SwiftUI
 
 class LaunchView: UIView {
     let background: UIImageView
@@ -25,7 +26,7 @@ class LaunchView: UIView {
         
         progress = UIProgressView(progressViewStyle: .bar)
         progress.trackTintColor = .lightGray
-        progress.progressTintColor = .orange
+        progress.progressTintColor = UIColor(GameColors.progress)
         progress.layer.cornerRadius = 10
         progress.layer.borderWidth = 1
         progress.layer.borderColor = UIColor.white.cgColor

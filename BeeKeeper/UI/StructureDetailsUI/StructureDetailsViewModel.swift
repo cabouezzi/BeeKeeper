@@ -18,6 +18,8 @@ final class StructureDetailsViewModel {
     @ObservationIgnored private let readBees: () -> [Bee]
     @ObservationIgnored private let readHoneycombCost: (Hive) -> Resources
     @ObservationIgnored private let readIncubationCost: () -> Resources
+    @ObservationIgnored private let readHoneycombDuration: (Hive) -> TimeInterval
+    @ObservationIgnored private let readIncubationDuration: () -> TimeInterval
     @ObservationIgnored private let send: (GameEvent) throws -> Void
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let makeID: () -> UUID
@@ -28,6 +30,8 @@ final class StructureDetailsViewModel {
         bees: @escaping () -> [Bee],
         honeycombCost: @escaping (Hive) -> Resources,
         incubationCost: @escaping () -> Resources,
+        honeycombDuration: @escaping (Hive) -> TimeInterval,
+        incubationDuration: @escaping () -> TimeInterval,
         send: @escaping (GameEvent) throws -> Void,
         now: @escaping () -> Date = Date.init,
         makeID: @escaping () -> UUID = UUID.init
@@ -37,6 +41,8 @@ final class StructureDetailsViewModel {
         readBees = bees
         readHoneycombCost = honeycombCost
         readIncubationCost = incubationCost
+        readHoneycombDuration = honeycombDuration
+        readIncubationDuration = incubationDuration
         self.send = send
         self.now = now
         self.makeID = makeID
@@ -44,8 +50,51 @@ final class StructureDetailsViewModel {
 
     var bees: [Bee] { readBees() }
     var incubationCost: Resources { readIncubationCost() }
+    var incubationDuration: TimeInterval { readIncubationDuration() }
+    var incubationOffer: JobOffer? { JobOffer(cost: incubationCost, duration: incubationDuration) }
 
     func honeycombCost(for hive: Hive) -> Resources { readHoneycombCost(hive) }
+    func honeycombDuration(for hive: Hive) -> TimeInterval { readHoneycombDuration(hive) }
+    func honeycombOffer(for hive: Hive) -> JobOffer? {
+        JobOffer(cost: honeycombCost(for: hive), duration: honeycombDuration(for: hive))
+    }
+
+    struct JobOffer {
+        let cost: Resources
+        let duration: TimeInterval
+
+        init?(cost: Resources, duration: TimeInterval) {
+            let amounts = [cost.money, cost.honey, cost.pollen, cost.beeBread]
+            guard amounts.allSatisfy({ $0.isFinite && $0 >= 0 }), duration.isFinite, duration >= 0 else { return nil }
+            self.cost = cost
+            self.duration = duration
+        }
+    }
+
+    typealias CostItem = GameResourceCost.Item
+
+    static func costItems(_ cost: Resources) -> [CostItem] {
+        GameResourceCost.items(cost)
+    }
+
+    static func costAmountText(_ amount: Float) -> String {
+        GameResourceCost.amountText(amount)
+    }
+
+    static func durationText(_ duration: TimeInterval) -> String {
+        guard duration.isFinite else { return "Unavailable" }
+        var remaining = max(0, duration).rounded(.up)
+        let units: [(TimeInterval, String)] = [(86400, "d"), (3600, "h"), (60, "m"), (1, "s")]
+        var parts: [String] = []
+        for (seconds, suffix) in units {
+            let amount = floor(remaining / seconds)
+            remaining = remaining.truncatingRemainder(dividingBy: seconds)
+            if amount > 0 {
+                parts.append(amount.formatted(.number.precision(.fractionLength(0))) + suffix)
+            }
+        }
+        return parts.isEmpty ? "0s" : parts.joined(separator: " ")
+    }
 
     func startHoneycomb(in hive: Hive) throws {
         try send(.startHoneycomb(apiaryID: readApiaryID(), hiveID: hive.id, honeycombID: makeID(), at: now()))

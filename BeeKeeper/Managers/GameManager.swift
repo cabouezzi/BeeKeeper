@@ -439,7 +439,7 @@ final class GameManager: NSObject {
     }
 
     func getIncubationTime() -> TimeInterval {
-        15 * pow(Double(account.unlockedGenes.count) + 1, TimeInterval(apiary.bees.count))
+        GameRules.incubationDuration(beeCount: apiary.bees.count, unlockedGeneCount: account.unlockedGenes.count)
     }
 
     func getHoneycombBuildCost(_ hive: Hive) -> Resources {
