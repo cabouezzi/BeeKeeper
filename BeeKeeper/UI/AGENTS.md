@@ -50,7 +50,10 @@ Move current `*UI/` folders one feature at a time.
 
 ## Shared panels
 
-- Use `GameModal` for the bee list, settings, and shop. Supply each feature's content layout.
+- Reuse shared panel styles. Choose a modal, bounded panel, or bottom drawer for the feature.
+- Keep bee actions visible outside the list and stats scroll areas.
+- Show the shop as a bottom drawer with horizontal product cards. Keep each price and Buy button visible.
+- Animate the keeper above the shop. Use a fade when Reduce Motion is on.
 - Reuse the shared wood, inset, close, and button views for custom panels.
 - Use `GameResourceCost` for cost values and icons.
 - Keep long lists separate from the selected item's details.

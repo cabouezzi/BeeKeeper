@@ -191,6 +191,7 @@ struct GameBubbleButtonStyle: ButtonStyle {
 
 struct GameResourceCost: View {
     let resources: Resources
+    var compact = false
 
     struct Item: Identifiable, Equatable {
         let name: String
@@ -218,22 +219,51 @@ struct GameResourceCost: View {
 
     var body: some View {
         let costs = Self.items(resources)
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                Text("Cost").font(.caption).foregroundStyle(GameColors.secondaryForeground).fixedSize()
-                Spacer(minLength: 0)
-                costItems(costs).fixedSize(horizontal: true, vertical: false)
+        if compact {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) {
+                    if costs.isEmpty {
+                        Text("Free").font(.caption.bold())
+                    } else {
+                        ForEach(costs) { item in compactCostItem(item) }
+                    }
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(costs) { item in compactCostItem(item) }
+                }
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Cost").font(.caption).foregroundStyle(GameColors.secondaryForeground)
-                ViewThatFits(in: .horizontal) {
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    Text("Cost").font(.caption).foregroundStyle(GameColors.secondaryForeground).fixedSize()
+                    Spacer(minLength: 0)
                     costItems(costs).fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(costs) { item in costItem(item) }
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Cost").font(.caption).foregroundStyle(GameColors.secondaryForeground)
+                    ViewThatFits(in: .horizontal) {
+                        costItems(costs).fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(costs) { item in costItem(item) }
+                        }
                     }
                 }
             }
         }
+    }
+
+    private func compactCostItem(_ item: Item) -> some View {
+        let amount = Self.amountText(item.amount)
+        return HStack(spacing: 2) {
+            Image(item.iconName).resizable().scaledToFit()
+                .frame(width: 16, height: 16).accessibilityHidden(true)
+            Text(amount).font(.caption2.bold()).monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(item.name), \(amount)")
     }
 
     private func costItems(_ items: [Item]) -> some View {
