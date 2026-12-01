@@ -54,6 +54,8 @@ Move current `*UI/` folders one feature at a time.
 - Keep bee actions visible outside the list and stats scroll areas.
 - Give the shop its own full-width bottom shelf. Do not use the information panel shell.
 - Put category tabs above the shelf and product cards in one horizontal row.
+- Use category icons with accessible names. Join the selected tab to the shelf without a bottom border.
+- Use shared surface colors for cards and tabs. Use primary button colors for actions.
 - Use each card's price strip as its purchase button. Keep all costs visible.
 - Animate the keeper above the shop. Use a fade when Reduce Motion is on.
 - Reuse the shared wood, inset, close, and button views for information panels.

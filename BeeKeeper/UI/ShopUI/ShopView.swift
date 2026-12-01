@@ -69,6 +69,22 @@ struct ShopView: View {
             tabs
             shelfBody(height: height)
         }
+        .overlayPreferenceValue(ShopSelectedTabKey.self) { anchor in
+            GeometryReader { geometry in
+                if let anchor {
+                    let selected = geometry[anchor]
+                    Path { path in
+                        path.move(to: CGPoint(x: 0, y: selected.maxY))
+                        path.addLine(to: CGPoint(x: selected.minX + 1.25, y: selected.maxY))
+                        path.move(to: CGPoint(x: selected.maxX - 1.25, y: selected.maxY))
+                        path.addLine(to: CGPoint(x: geometry.size.width, y: selected.maxY))
+                    }
+                    .stroke(GameColors.insetOutline, lineWidth: 4)
+                }
+            }
+            .ignoresSafeArea(edges: .horizontal)
+            .allowsHitTesting(false)
+        }
     }
 
     private func shelfBody(height: CGFloat) -> some View {
@@ -96,19 +112,7 @@ struct ShopView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
-        .background {
-            GeometryReader { geometry in
-                Image(.backgroundWood).resizable().scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .overlay(GameColors.background.opacity(0.72))
-                    .clipped()
-            }
-            .ignoresSafeArea(edges: [.horizontal, .bottom])
-        }
-        .overlay(alignment: .top) {
-            Rectangle().fill(GameColors.insetOutline)
-                .frame(height: 4).ignoresSafeArea(edges: .horizontal)
-        }
+        .background { GameColors.background.ignoresSafeArea(edges: [.horizontal, .bottom]) }
     }
 
     private var tabs: some View {
@@ -117,37 +121,54 @@ struct ShopView: View {
                 Button {
                     category = option
                 } label: {
-                    Text(option.rawValue)
-                        .font(.system(.caption, design: .rounded, weight: .heavy))
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 44)
+                    categoryIcon(option)
+                        .renderingMode(.template)
+                        .resizable().scaledToFit()
+                        .frame(width: 24, height: 24)
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(category == option ? GameColors.foreground : GameColors.secondaryForeground)
                         .background {
                             UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
-                                .fill(LinearGradient(
-                                    colors: category == option
-                                        ? [GameColors.primaryButtonTop, GameColors.primaryButtonBottom]
-                                        : [GameColors.background, GameColors.normalSurface],
-                                    startPoint: .top, endPoint: .bottom
-                                ))
-                                .overlay(alignment: .top) {
-                                    Capsule().fill(GameColors.highlight.opacity(0.3))
-                                        .frame(height: 6).padding(.horizontal, 8).padding(.top, 5)
+                                .fill(GameColors.background)
+                                .overlay {
+                                    if category != option {
+                                        UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
+                                            .fill(GameColors.normalSurface)
+                                            .allowsHitTesting(false)
+                                    }
                                 }
                                 .overlay {
-                                    UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
-                                        .strokeBorder(GameColors.outline, lineWidth: 2.5)
+                                    if category == option {
+                                        ShopOpenTabOutline().stroke(GameColors.outline, lineWidth: 2.5)
+                                    } else {
+                                        UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
+                                            .strokeBorder(GameColors.outline, lineWidth: 2.5)
+                                    }
                                 }
                         }
+                        .accessibilityHidden(true)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(option.rawValue)
                 .accessibilityAddTraits(category == option ? .isSelected : [])
                 .accessibilityIdentifier("shopCategory-\(option.rawValue.lowercased())")
+                .anchorPreference(key: ShopSelectedTabKey.self, value: .bounds) { bounds in
+                    category == option ? bounds : nil
+                }
             }
             Spacer(minLength: 0)
             GameCloseButton(action: close)
                 .frame(width: 44, height: 44, alignment: .top)
         }
         .padding(.horizontal, 12)
+    }
+
+    private func categoryIcon(_ option: ShopCategory) -> Image {
+        switch option {
+        case .all: return Image(systemName: "square.grid.2x2.fill")
+        case .structures: return Image("hive")
+        case .flowers: return Image("flower")
+        }
     }
 
     private func productCard(_ item: ShopItem, index: Int, height: CGFloat) -> some View {
@@ -197,6 +218,31 @@ struct ShopView: View {
             guard !Task.isCancelled else { return }
             universalDismiss()
         }
+    }
+}
+
+private struct ShopSelectedTabKey: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        if let next = nextValue() { value = next }
+    }
+}
+
+private struct ShopOpenTabOutline: Shape {
+    func path(in rect: CGRect) -> Path {
+        let inset: CGFloat = 1.25
+        let radius: CGFloat = 14
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + inset, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX + inset, y: rect.minY + radius))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + radius, y: rect.minY + inset),
+                          control: CGPoint(x: rect.minX + inset, y: rect.minY + inset))
+        path.addLine(to: CGPoint(x: rect.maxX - radius, y: rect.minY + inset))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX - inset, y: rect.minY + radius),
+                          control: CGPoint(x: rect.maxX - inset, y: rect.minY + inset))
+        path.addLine(to: CGPoint(x: rect.maxX - inset, y: rect.maxY))
+        return path
     }
 }
 
@@ -250,8 +296,7 @@ private struct ShopProductCard: View {
                 .frame(maxWidth: .infinity, minHeight: 26)
                 .fixedSize(horizontal: false, vertical: true)
                 .background {
-                    LinearGradient(colors: [GameColors.primaryButtonTop, GameColors.focusedSurface],
-                                   startPoint: .top, endPoint: .bottom)
+                    Rectangle().fill(GameColors.focusedSurface.gradient)
                         .overlay(alignment: .top) {
                             Capsule().fill(GameColors.highlight.opacity(0.3))
                                 .frame(height: 5).padding(.horizontal, 16).padding(.top, 4)
@@ -282,7 +327,7 @@ private struct ShopProductCard: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .frame(minHeight: 45)
-            .background(GameColors.background.gradient)
+            .background(GameColors.normalSurface.gradient)
             Button(action: purchase) {
                 ShopPrice(resources: item.cost)
                     .padding(.horizontal, 5)
