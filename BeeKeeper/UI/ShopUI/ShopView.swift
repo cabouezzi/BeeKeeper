@@ -334,7 +334,7 @@ private struct ShopProductCard: View {
     }
 
     private var contents: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 6) {
             ZStack(alignment: .top) {
                 Color.clear
                 if let scene {
@@ -358,6 +358,8 @@ private struct ShopProductCard: View {
                 .padding(.leading, 6)
             }
             .frame(minHeight: 90, maxHeight: .infinity, alignment: .top)
+            .background { GameInsetPanel(cornerRadius: 12, color: GameColors.normalSurface) }
+            .clipShape(RoundedRectangle(cornerRadius: 12))
             Button {
                 guard !isFlipping else { return }
                 purchase()
@@ -373,7 +375,7 @@ private struct ShopProductCard: View {
             .accessibilityHint(enabled ? "" : "Not enough resources")
             .accessibilityIdentifier("shopPurchaseButton-\(index)")
         }
-        .padding(6)
+        .padding(8)
         .frame(minHeight: height, alignment: .top)
     }
 
