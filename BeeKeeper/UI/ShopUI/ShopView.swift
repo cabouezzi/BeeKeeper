@@ -274,16 +274,47 @@ private struct ShopProductCard: View {
     let scene: SCNScene?
     let enabled: Bool
     let purchase: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showDescription = false
+    @State private var isFlipping = false
+    @State private var flipID = UUID()
+    @State private var flipAngle: Double = 0
+    @State private var flipOpacity: Double = 1
     @State private var headerHeight: CGFloat = 44
     @State private var priceHeight: CGFloat = 48
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            contents.fixedSize(horizontal: false, vertical: true)
-            ScrollView { contents.fixedSize(horizontal: false, vertical: true) }
+        face
+            .rotation3DEffect(.degrees(flipAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.1)
+            .opacity(flipOpacity)
+            .allowsHitTesting(!isFlipping)
+            .accessibilityHidden(isFlipping)
+            .onDisappear {
+                flipID = UUID()
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    isFlipping = false
+                    flipAngle = 0
+                    flipOpacity = 1
+                }
+            }
+            .accessibilityIdentifier("shopItem-\(index)")
+    }
+
+    private var face: some View {
+        Group {
+            if showDescription {
+                descriptionFace
+            } else {
+                ViewThatFits(in: .vertical) {
+                    contents.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { contents.fixedSize(horizontal: false, vertical: true) }
+                }
+            }
         }
         .frame(height: height)
+        .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .background {
             RoundedRectangle(cornerRadius: 18)
@@ -301,9 +332,9 @@ private struct ShopProductCard: View {
                 .padding(4)
                 .allowsHitTesting(false)
         }
-        .onPreferenceChange(ShopHeaderHeightKey.self) { headerHeight = $0 }
-        .onPreferenceChange(ShopPriceHeightKey.self) { priceHeight = $0 }
-        .accessibilityIdentifier("shopItem-\(index)")
+        .onPreferenceChange(ShopHeaderHeightKey.self) { if $0 > 0 { headerHeight = $0 } }
+        .onPreferenceChange(ShopPriceHeightKey.self) { if $0 > 0 { priceHeight = $0 } }
+        .accessibilityIdentifier("shopCardFace-\(showDescription ? "back" : "front")-\(index)")
     }
 
     private var contents: some View {
@@ -313,13 +344,14 @@ private struct ShopProductCard: View {
                     .font(.system(.caption, design: .rounded, weight: .heavy))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
-                Button { showDescription.toggle() } label: {
-                    Image(systemName: showDescription ? "photo" : "info.circle")
+                Button(action: flip) {
+                    Image(systemName: "info.circle")
                         .font(.system(size: 15, weight: .bold))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(showDescription ? "Show preview" : "Show details")
+                .accessibilityLabel("Show details")
+                .accessibilityIdentifier("shopInfoButton-\(index)")
             }
             .padding(.leading, 6)
             .background {
@@ -328,7 +360,10 @@ private struct ShopProductCard: View {
                 }
             }
             Spacer(minLength: 45)
-            Button(action: purchase) {
+            Button {
+                guard !isFlipping else { return }
+                purchase()
+            } label: {
                 ShopPrice(resources: item.cost)
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
@@ -348,20 +383,66 @@ private struct ShopProductCard: View {
         .padding(6)
         .frame(minHeight: height, alignment: .top)
         .background {
-            Group {
-                if showDescription {
-                    ScrollView {
-                        Text(item.description).font(.caption)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(8)
-                    }
-                    .padding(.top, headerHeight + 6)
-                    .padding(.bottom, priceHeight + 6)
-                } else if let scene {
-                    ShopPreview(scene: scene, topInset: headerHeight + 10, bottomInset: priceHeight + 10)
-                        .accessibilityLabel("\(item.name) preview")
+            if let scene {
+                ShopPreview(scene: scene, topInset: headerHeight + 10, bottomInset: priceHeight + 10)
+                    .accessibilityLabel("\(item.name) preview")
+            }
+        }
+    }
+
+    private var descriptionFace: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Text(item.name)
+                    .font(.system(.caption, design: .rounded, weight: .heavy))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(action: flip) {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.system(size: 15, weight: .bold))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back to preview")
+                .accessibilityIdentifier("shopBackButton-\(index)")
+            }
+            .padding(.leading, 6)
+            ScrollView {
+                Text(item.description)
+                    .font(.caption)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("shopDescription-\(index)")
+            }
+            .scrollIndicators(.visible)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 6)
+            .padding(.bottom, 6)
+        }
+        .padding(6)
+    }
+
+    private func flip() {
+        guard !isFlipping else { return }
+        isFlipping = true
+        let id = UUID()
+        flipID = id
+        let useFade = reduceMotion
+        withAnimation(.easeIn(duration: 0.2), completionCriteria: .logicallyComplete) {
+            if useFade { flipOpacity = 0 } else { flipAngle = 90 }
+        } completion: {
+            guard flipID == id, isFlipping else { return }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                showDescription.toggle()
+                if !useFade { flipAngle = -90 }
+            }
+            withAnimation(.easeOut(duration: 0.2), completionCriteria: .logicallyComplete) {
+                if useFade { flipOpacity = 1 } else { flipAngle = 0 }
+            } completion: {
+                guard flipID == id else { return }
+                isFlipping = false
             }
         }
     }
