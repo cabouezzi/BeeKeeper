@@ -17,6 +17,7 @@ class ApiaryView: SCNView {
     
     let camera: Camera
     let overlay: ApiaryOverlay
+    private let overlayView: SKView
     private(set) var isDark = false
     
     convenience init() {
@@ -29,15 +30,15 @@ class ApiaryView: SCNView {
         self.overlay = ApiaryOverlay(size: frameRect.size)
         self.overlay.isUserInteractionEnabled = false
         self.overlay.isHidden = false
+        self.overlay.backgroundColor = .clear
+        self.overlayView = SKView(frame: frameRect)
         
         super.init(frame: frameRect, options: nil)
         self.scene = SCNScene(named: "BeeKeeperForest.scn")
         self.scene?.background.contents = UIColor(red: 0.5, green: 0.9, blue: 1, alpha: 1)
         self.autoenablesDefaultLighting = false
-        self.overlaySKScene = overlay
         self.pointOfView = camera.pointOfView
         self.backgroundColor = .blue
-        self.isPlaying = true
         #if TEST
         self.showsStatistics = true
         #endif
@@ -53,6 +54,15 @@ class ApiaryView: SCNView {
         scene?.rootNode.addChildNode(camera)
         scene?.rootNode.addChildNode(floorNode)
         loadNodes()
+
+        overlayView.frame = bounds
+        overlayView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        overlayView.allowsTransparency = true
+        overlayView.backgroundColor = .clear
+        overlayView.isUserInteractionEnabled = false
+        addSubview(overlayView)
+        overlayView.presentScene(overlay)
+        self.isPlaying = true
         
         GameManager.shared.addObserver(self)
         
@@ -81,7 +91,13 @@ class ApiaryView: SCNView {
     
     override func layoutSubviews() {
         super.layoutSubviews()
-        let scale = max((safeAreaInsets.left + safeAreaInsets.right) / frame.size.width, (safeAreaInsets.top + safeAreaInsets.bottom) / frame.size.height)
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        if overlay.size != bounds.size {
+            overlay.size = bounds.size
+            overlay.camera?.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            overlay.setup()
+        }
+        let scale = max((safeAreaInsets.left + safeAreaInsets.right) / bounds.width, (safeAreaInsets.top + safeAreaInsets.bottom) / bounds.height)
         overlay.camera?.setScale(1 + scale)
     }
     
